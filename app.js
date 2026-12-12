@@ -8,14 +8,17 @@
   const CFG_KEY = 'indiatrip.cfg';
   const LOCAL_KEY = 'indiatrip.local';
   const SLOTS = [
-    { key: 'morning', label: 'Morning', range: '6 – 12', from: 6, to: 12, color: '#F2B544' },
-    { key: 'afternoon', label: 'Afternoon', range: '12 – 17', from: 12, to: 17, color: '#E07A1F' },
-    { key: 'evening', label: 'Evening', range: '17 – 23', from: 17, to: 23, color: '#7B7FE0' }
+    { key: 'morning', label: 'Morning', range: '6 – 12', from: 6, to: 12 },
+    { key: 'afternoon', label: 'Afternoon', range: '12 – 17', from: 12, to: 17 },
+    { key: 'evening', label: 'Evening', range: '17 – 23', from: 17, to: 23 }
   ];
-  const HEAT = ['#ECE5DA', '#F5C48F', '#E0852F', '#9C4A12'];
-  const CITY_COLORS = ['#C8412B', '#2E7D4F', '#1B6F86', '#6B4FA0', '#B23A73', '#8A6400', '#3D5A80', '#8C3D2B'];
+  // Heat scale from the palette, light to dark: mint, seafoam, apricot, orchid.
+  const HEAT = ['#E4EEEA', '#B8D8D0', '#E9A178', '#8E3B76'];
+  // City colours: palette-friendly and readable on white (4.5:1 or better).
+  const CITY_COLORS = ['#8E3B76', '#2C7466', '#A4552A', '#5B3A8E', '#A93F63', '#33658F', '#5E7A2C', '#3B1F3A'];
   const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const FLOWER = '<svg class="flower" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6.2" r="4.6"/><circle cx="17.5" cy="10.2" r="4.6"/><circle cx="15.4" cy="16.7" r="4.6"/><circle cx="8.6" cy="16.7" r="4.6"/><circle cx="6.5" cy="10.2" r="4.6"/><circle class="flower-eye" cx="12" cy="12" r="2.3"/></svg>';
   const ICON = {
     back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>',
     prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
@@ -30,11 +33,15 @@
   // ---------- state ----------
   let data = null;          // { trip: {...}, days: { 'YYYY-MM-DD': {...} } }
   let cfg = loadCfg();
-  let ui = { editing: null, adding: null, editPlace: false };
+  let ui = blankUi();
   let saveQueue = Promise.resolve();
   let syncState = '';       // '', 'saving', 'saved', 'error', 'local'
+  let lastKey = null;       // last day opened, for the morph back to the grid
+  let navDir = '';          // 'next' | 'prev' when stepping between days
 
   const app = document.getElementById('app');
+  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function blankUi() { return { editing: null, adding: null, editPlace: false, justAdded: null }; }
 
   // ---------- helpers ----------
   function esc(s) {
@@ -46,6 +53,7 @@
   function diffDays(a, b) { return Math.round((parseDate(b) - parseDate(a)) / 86400000); }
   function uid() { return Math.random().toString(36).slice(2, 9); }
   function mapsUrl(q) { return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q); }
+  const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 
   function tripDays() {
     const out = [];
@@ -94,9 +102,9 @@
   }
   function colorFor(place, cmap) {
     const c = cmap[(place || '').trim().toLowerCase()];
-    return c ? c.color : '#A39B90';
+    return c ? c.color : '#8C7A8A';
   }
-  // Short metro-style code for small cells: "Kochi" -> "KOC", "New Delhi" -> "NDL".
+  // Short metro-style code for small cells: "Kochi" -> "KOC", "Nuwara Eliya" -> "NEL".
   function placeCode(p) {
     const w = String(p || '').trim().split(/\s+/).filter(Boolean);
     if (!w.length) return '';
@@ -114,8 +122,7 @@
     let c = {};
     try { c = JSON.parse(localStorage.getItem(CFG_KEY)) || {}; } catch (e) { c = {}; }
     // Guess owner/repo from a GitHub Pages address: https://OWNER.github.io/REPO/
-    const host = location.hostname;
-    const m = host.match(/^([^.]+)\.github\.io$/i);
+    const m = location.hostname.match(/^([^.]+)\.github\.io$/i);
     const seg = location.pathname.split('/').filter(Boolean)[0];
     return {
       token: c.token || '',
@@ -197,7 +204,7 @@
           await ghPut(latest.data, latest.sha, message);
           data = latest.data;
           syncState = 'saved';
-          render();
+          if (!ui.adding && !ui.editing && !ui.editPlace) render(); else updateSync();
           return;
         } catch (e) {
           if ((e.status === 409 || e.status === 422) && attempt < 2) continue;
@@ -216,7 +223,6 @@
     if (m && tripDays().includes(m[1])) return { view: 'day', key: m[1] };
     return { view: 'overview' };
   }
-  function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
 
   // ---------- rendering ----------
   function syncBadge() {
@@ -231,27 +237,29 @@
     return '<button class="sync ' + cls + '" data-action="settings" aria-label="Saving settings: ' + text + '">' + ICON.gear + '<span>' + text + '</span></button>';
   }
   function updateSync() {
-    const el = document.querySelector('.sync');
-    if (el) el.outerHTML = syncBadge();
+    document.querySelectorAll('.sync').forEach((el) => { el.outerHTML = syncBadge(); });
   }
 
-  function render() {
+  function render(opts) {
     if (!data) return;
+    const enter = !!(opts && opts.enter) && !reducedMotion();
     const r = route();
-    document.body.className = '';
-    if (r.view === 'day') renderDay(r.key); else renderOverview();
+    app.classList.toggle('enter', enter);
+    if (r.view === 'day') renderDay(r.key, enter); else renderOverview(enter);
+    ui.justAdded = null;
   }
 
-  function renderOverview() {
+  function renderOverview(enter) {
+    document.body.className = 'overview';
     const days = tripDays();
     const total = days.length;
     const now = nowInTrip();
     const cmap = cityColors();
     const idx = days.indexOf(now.date);
-    let status, pct;
-    if (idx >= 0) { status = 'Day ' + (idx + 1) + ' of ' + total; pct = ((idx + 1) / total) * 100; }
-    else if (now.date < days[0]) { const n = diffDays(now.date, days[0]); status = 'Starts in ' + n + (n === 1 ? ' day' : ' days'); pct = 0; }
-    else { status = 'Trip complete'; pct = 100; }
+    let statusHtml, pct;
+    if (idx >= 0) { statusHtml = 'Day <b data-count="' + (idx + 1) + '">' + (idx + 1) + '</b> <span>of ' + total + '</span>'; pct = ((idx + 1) / total) * 100; }
+    else if (now.date < days[0]) { const n = diffDays(now.date, days[0]); statusHtml = '<b data-count="' + n + '">' + n + '</b> <span>' + (n === 1 ? 'day' : 'days') + ' to go</span>'; pct = 0; }
+    else { statusHtml = 'Trip <b>complete</b>'; pct = 100; }
 
     let filled = 0;
     days.forEach((k) => { const d = day(k); SLOTS.forEach((s) => { if (d[s.key].length) filled++; }); });
@@ -265,17 +273,20 @@
     const last = parseDate(days[total - 1]);
     const gridEnd = addDays(last, 6 - last.getDay());
     let cells = '';
-    for (let d = gridStart; d <= gridEnd; d = addDays(d, 1)) {
+    let n = 0;
+    for (let d = gridStart; d <= gridEnd; d = addDays(d, 1), n++) {
       const k = fmtDate(d);
       const lb = d.getDate() === 1 ? '1 ' + MON[d.getMonth()] : String(d.getDate());
-      if (!days.includes(k)) { cells += '<div class="cell out">' + esc(lb) + '</div>'; continue; }
+      const delay = 'style="--i:' + (2 + n * 0.6).toFixed(1) + '"';
+      if (!days.includes(k)) { cells += '<div class="cell out anim" ' + delay + '>' + esc(lb) + '</div>'; continue; }
       const dd = day(k);
-      const n = SLOTS.reduce((a, s) => a + dd[s.key].length, 0);
-      const cls = 'cell' + (k === now.date ? ' today' : '');
-      cells += '<a class="' + cls + '" href="#/day/' + k + '" aria-label="' + esc(label(k).wd + ' ' + label(k).date + ' ' + label(k).mon + (dd.place ? ', ' + dd.place : '') + ', ' + n + ' plans') + '">' +
-        '<span class="cell-top"><span class="cell-date">' + esc(lb) + '</span></span>' +
+      const cnt = SLOTS.reduce((a, s) => a + dd[s.key].length, 0);
+      const isToday = k === now.date;
+      const vt = k === lastKey ? ' style="view-transition-name:daytitle"' : '';
+      cells += '<a class="cell anim' + (isToday ? ' today' : '') + '" ' + delay + ' href="#/day/' + k + '" data-key="' + k + '" aria-label="' + esc(label(k).wd + ' ' + label(k).date + ' ' + label(k).mon + (dd.place ? ', ' + dd.place : '') + ', ' + cnt + ' plans') + '">' +
+        '<span class="cell-top"><span class="cell-date"' + vt + '>' + esc(lb) + '</span>' + (isToday ? FLOWER : '') + '</span>' +
         '<span class="cell-place" style="color:' + colorFor(dd.place, cmap) + '">' + esc(placeCode(dd.place)) + '</span>' +
-        SLOTS.map((s) => '<span class="bar" style="background:' + heat(dd[s.key].length) + '"></span>').join('') +
+        SLOTS.map((s, j) => '<span class="bar" style="background:' + heat(dd[s.key].length) + ';--j:' + j + '"></span>').join('') +
         '<span class="cityline" style="background:' + (dd.place ? colorFor(dd.place, cmap) : 'transparent') + '"></span>' +
         '</a>';
     }
@@ -285,31 +296,35 @@
       ? cities.map((c) => '<span class="chip"><i style="background:' + c.color + '"></i>' + esc(c.name) + '</span>').join('')
       : '<span class="muted">Add a place to a day and it gets its own colour.</span>';
 
-    const strip = days.map((k) => {
+    const strip = days.map((k, j) => {
       const dd = day(k);
-      return '<a class="strip-col' + (k === now.date ? ' today' : '') + '" href="#/day/' + k + '" aria-label="' + esc(label(k).wd + ' ' + label(k).date + ' ' + label(k).mon) + '">' +
+      return '<a class="strip-col' + (k === now.date ? ' today' : '') + '" style="--i:' + (j * 0.5).toFixed(1) + '" href="#/day/' + k + '" data-key="' + k + '" aria-label="' + esc(label(k).wd + ' ' + label(k).date + ' ' + label(k).mon) + '">' +
         SLOTS.map((s) => '<span style="background:' + heat(dd[s.key].length) + '"></span>').join('') + '</a>';
     }).join('');
 
     app.innerHTML =
-      '<header class="ov-head">' +
+      '<header class="hero anim" style="--i:0">' +
+        '<div class="hero-arch" aria-hidden="true">' + FLOWER + '</div>' +
         '<div class="topline"><span class="eyebrow">' + esc(s0.date + ' ' + s0.mon + ' – ' + s1.date + ' ' + s1.mon + ' ' + s1.year) + '</span>' + syncBadge() + '</div>' +
         '<h1>' + esc(data.trip.title || 'Trip') + '</h1>' +
-        '<div class="status"><strong>' + esc(status) + '</strong><span class="muted">' + filled + ' of ' + total * 3 + ' slots planned</span></div>' +
-        '<div class="progress"><span style="width:' + pct.toFixed(1) + '%"></span></div>' +
-        '<a class="btn primary wide" href="#/day/' + openKey + '">' + (idx >= 0 ? 'Open today' : 'Open day 1') + '</a>' +
+        '<div class="hero-stat">' + statusHtml + '</div>' +
+        '<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct) + '"><span style="width:' + pct.toFixed(1) + '%"></span></div>' +
+        '<div class="hero-foot"><span>' + filled + ' of ' + total * 3 + ' slots planned</span><span>' + cities.length + (cities.length === 1 ? ' place' : ' places') + '</span></div>' +
+        '<a class="btn apricot wide" href="#/day/' + openKey + '" data-key="' + openKey + '">' + (idx >= 0 ? 'Open today' : 'Open day 1') + '</a>' +
       '</header>' +
-      '<section class="card" aria-label="Calendar heatmap">' +
+      '<section class="band anim" style="--i:1" aria-label="Calendar heatmap">' +
         '<div class="weekdays">' + WD.map((w) => '<span>' + w + '</span>').join('') + '</div>' +
         '<div class="grid">' + cells + '</div>' +
         '<div class="legend"><span>Bars: morning · afternoon · evening</span><span class="grow"></span><span>0</span>' +
           HEAT.map((h) => '<i style="background:' + h + '"></i>').join('') + '<span>3+</span></div>' +
       '</section>' +
-      '<section class="card" aria-label="All days in a row">' +
+      '<section class="card anim" style="--i:14" aria-label="All days in a row">' +
         '<div class="card-title">Whole trip at a glance</div>' +
         '<div class="strip"><div class="strip-labels"><span>M</span><span>A</span><span>E</span></div><div class="strip-cols">' + strip + '</div></div>' +
         '<div class="chips">' + legendCities + '</div>' +
       '</section>';
+
+    if (enter) countUp();
   }
 
   function arcPoint(h) {
@@ -322,7 +337,8 @@
     return 'M ' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ' A 150 150 0 0 1 ' + q[0].toFixed(1) + ' ' + q[1].toFixed(1);
   }
 
-  function renderDay(key) {
+  function renderDay(key, enter) {
+    lastKey = key;
     const days = tripDays();
     const i = days.indexOf(key);
     const lb = label(key);
@@ -336,35 +352,38 @@
     const cmap = cityColors();
     const cityColor = colorFor(d.place, cmap);
 
-    // sun arc
-    let svg = '<svg class="arc" viewBox="0 0 340 200" role="img" aria-label="' + (isToday ? 'Current time ' + String(Math.floor(now.hour)).padStart(2, '0') + ':00, ' + SLOTS[cur].label : 'Morning, afternoon and evening') + '">' +
-      '<path d="M 20 175 A 150 150 0 0 1 320 175" class="arc-track"/>';
+    // ---- sky arch with the sun dial ----
+    const hh = String(Math.floor(now.hour)).padStart(2, '0') + ':' + String(Math.floor((now.hour % 1) * 60)).padStart(2, '0');
+    let svg = '<svg class="arc" viewBox="0 0 340 200" role="img" aria-label="' + (isToday ? 'Current time ' + hh + ', ' + SLOTS[cur].label : 'Morning, afternoon and evening') + '">' +
+      '<defs><mask id="moonmask"><circle r="15" fill="#fff"/><circle cx="7" cy="-5" r="13" fill="#000"/></mask></defs>';
+    if (cur === 2) {
+      [[60, 40], [120, 22], [250, 30], [300, 70], [40, 95], [205, 52], [95, 58]].forEach((s, k) => {
+        svg += '<circle class="star" cx="' + s[0] + '" cy="' + s[1] + '" r="' + (k % 3 === 0 ? 1.6 : 1.1) + '" style="--k:' + k + '"/>';
+      });
+    }
     SLOTS.forEach((s, k) => {
       const mid = arcPoint((s.from + s.to) / 2);
       const lx = 170 + (mid[0] - 170) * 0.7, ly = 175 - (175 - mid[1]) * 0.7 + 4;
-      const active = cur === k || cur < 0;
-      svg += '<path d="' + arcPath(s.from + 0.25, s.to - 0.25) + '" stroke="' + s.color + '" stroke-width="' + (cur === k ? 10 : 6) + '" opacity="' + (active ? 1 : 0.5) + '" class="arc-seg"/>' +
+      const cls = 'arc-seg seg-' + s.key + (cur === k ? ' current' : '') + (cur >= 0 && cur !== k ? ' dim' : '');
+      svg += '<path pathLength="1" d="' + arcPath(s.from + 0.25, s.to - 0.25) + '" class="' + cls + '" style="--k:' + k + '"/>' +
         '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" class="arc-label">' + s.label + '</text>';
     });
     svg += '<line x1="10" y1="175" x2="330" y2="175" class="arc-horizon"/>' +
       '<text x="20" y="194" class="arc-time">6:00</text><text x="320" y="194" class="arc-time">23:00</text>';
     if (isToday) {
       const p = arcPoint(now.hour);
-      const hh = String(Math.floor(now.hour)).padStart(2, '0') + ':' + String(Math.round((now.hour % 1) * 60)).padStart(2, '0');
-      svg += '<text x="170" y="194" class="arc-time">Now ' + hh + '</text>';
-      if (cur === 2) {
-        svg += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="15" fill="#F3EFE6"/>' +
-          '<circle cx="' + (p[0] + 7).toFixed(1) + '" cy="' + (p[1] - 5).toFixed(1) + '" r="13" class="moon-cut"/>';
-      } else {
-        svg += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="24" fill="#F2B544" opacity="0.25"/>' +
-          '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="14" fill="#F2A33A"/>';
-      }
+      svg += '<text x="170" y="194" class="arc-time strong">Now ' + hh + '</text>' +
+        '<g class="sun" data-hour="' + now.hour.toFixed(3) + '" transform="translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ')">' +
+        (cur === 2
+          ? '<circle class="moon-glow" r="24"/><circle class="moon" r="15" mask="url(#moonmask)"/>'
+          : '<circle class="sun-glow" r="26"/><circle class="sun-core" r="14"/>') +
+        '</g>';
     } else {
-      svg += '<text x="170" y="194" class="arc-time">' + (isPast ? 'Past day' : (now.date < days[0] && i === 0 ? 'First day' : 'Upcoming')) + '</text>';
+      svg += '<text x="170" y="194" class="arc-time strong">' + (isPast ? 'Past day' : (now.date < days[0] && i === 0 ? 'First day' : 'Upcoming')) + '</text>';
     }
     svg += '</svg>';
 
-    // location card
+    // ---- location card ----
     let place;
     if (ui.editPlace) {
       const known = Object.values(cmap).map((c) => '<option value="' + esc(c.name) + '">').join('');
@@ -376,16 +395,16 @@
         '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="place-cancel">Cancel</button><button class="primary">Save</button></div>' +
         '</form>';
     } else {
-      place = '<section class="card place-card">' +
-        '<div class="place-row"><span class="icon" style="color:' + cityColor + '">' + ICON.pin + '</span>' +
-          (d.place ? '<a class="place-name" href="' + mapsUrl(d.place) + '" target="_blank" rel="noopener" style="color:' + cityColor + '">' + esc(d.place) + '</a>' : '<span class="muted">No place yet</span>') +
+      place = '<section class="card place-card anim" style="--i:1">' +
+        '<div class="place-row"><span class="pin-dot" style="background:' + cityColor + '">' + ICON.pin + '</span>' +
+          (d.place ? '<a class="place-name" href="' + mapsUrl(d.place) + '" target="_blank" rel="noopener">' + esc(d.place) + '</a>' : '<span class="muted">No place yet</span>') +
           '<span class="grow"></span><button class="icon-btn" data-action="place-edit" aria-label="Edit place and stay">' + ICON.edit + '</button></div>' +
-        '<div class="place-row"><span class="icon">' + ICON.bed + '</span>' +
+        '<div class="place-row stay"><span class="icon">' + ICON.bed + '</span>' +
           (d.stay ? '<a href="' + mapsUrl(d.stay + (d.place ? ', ' + d.place : '')) + '" target="_blank" rel="noopener">' + esc(d.stay) + '</a>' : '<span class="muted">Where are you staying?</span>') + '</div>' +
         '</section>';
     }
 
-    // slot cards
+    // ---- slot cards ----
     const slotsHtml = SLOTS.map((s, k) => {
       const items = d[s.key].map(itemObj);
       let tag = '';
@@ -403,56 +422,102 @@
             '<div class="actions"><button type="button" class="danger" data-action="item-delete" data-slot="' + s.key + '" data-id="' + esc(id) + '">Delete</button><span class="grow"></span>' +
             '<button type="button" class="ghost" data-action="item-cancel">Cancel</button><button class="primary">Save</button></div></form></li>';
         }
-        return '<li class="item"><button class="item-text" data-action="item-edit" data-slot="' + s.key + '" data-id="' + esc(id) + '">' + esc(it.text) + '</button>' +
+        return '<li class="item' + (ui.justAdded === id ? ' pop' : '') + '" data-id="' + esc(id) + '"><button class="item-text" data-action="item-edit" data-slot="' + s.key + '" data-id="' + esc(id) + '">' + esc(it.text) + '</button>' +
           (it.where ? '<a class="where" href="' + mapsUrl(it.where + (d.place ? ', ' + d.place : '')) + '" target="_blank" rel="noopener">' + ICON.pin + '<span>' + esc(it.where) + '</span></a>' : '') + '</li>';
       }).join('');
       const adding = ui.adding === s.key
         ? '<form class="item-form" data-form="add" data-slot="' + s.key + '">' +
           '<input name="text" placeholder="What are you doing?" aria-label="What" required autocomplete="off">' +
           '<input name="where" placeholder="Where? (optional)" aria-label="Where" autocomplete="off">' +
-          '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="add-cancel">Cancel</button><button class="primary">Add</button></div></form>'
+          '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="add-cancel">Done</button><button class="primary apricot">Add</button></div></form>'
         : '<button class="add" data-action="add" data-slot="' + s.key + '">' + ICON.plus + '<span>' + (items.length ? 'Add' : 'Free · add something') + '</span></button>';
-      return '<section class="card slot' + (k === cur ? ' current' : '') + (isToday && k < cur ? ' done' : '') + '">' +
-        '<div class="slot-head"><h2><i style="background:' + s.color + '"></i>' + s.label + '</h2><span class="muted small">' + s.range + '</span><span class="grow"></span>' + tag + '</div>' +
+      return '<section class="card slot anim slot-' + s.key + (k === cur ? ' current' : '') + (isToday && k < cur ? ' done' : '') + '" style="--i:' + (3 + k) + '">' +
+        '<div class="slot-head"><h2><i></i>' + s.label + '</h2><span class="muted small">' + s.range + '</span><span class="grow"></span>' + tag + '</div>' +
         (list ? '<ul>' + list + '</ul>' : '') + adding + '</section>';
     }).join('');
 
     app.innerHTML =
-      '<header class="day-head">' +
+      '<header class="day-head anim" style="--i:0">' +
         '<a class="icon-btn" href="#/" aria-label="Back to overview">' + ICON.back + '</a>' +
-        '<div class="day-title"><h1>' + esc(lb.wd + ' ' + lb.date + ' ' + lb.mon) + '</h1>' +
+        '<div class="day-title"><h1 style="view-transition-name:daytitle">' + esc(lb.wd + ' ' + lb.date + ' ' + lb.mon) + '</h1>' +
           '<div class="muted small">Day ' + (i + 1) + ' of ' + days.length + (isToday ? ' · Today' : '') + '</div></div>' +
         '<div class="nav">' +
-          (i > 0 ? '<a class="icon-btn" href="#/day/' + days[i - 1] + '" aria-label="Previous day">' + ICON.prev + '</a>' : '<span class="icon-btn disabled" aria-hidden="true">' + ICON.prev + '</span>') +
-          (i < days.length - 1 ? '<a class="icon-btn" href="#/day/' + days[i + 1] + '" aria-label="Next day">' + ICON.next + '</a>' : '<span class="icon-btn disabled" aria-hidden="true">' + ICON.next + '</span>') +
+          (i > 0 ? '<a class="icon-btn" href="#/day/' + days[i - 1] + '" data-dir="prev" aria-label="Previous day">' + ICON.prev + '</a>' : '<span class="icon-btn disabled" aria-hidden="true">' + ICON.prev + '</span>') +
+          (i < days.length - 1 ? '<a class="icon-btn" href="#/day/' + days[i + 1] + '" data-dir="next" aria-label="Next day">' + ICON.next + '</a>' : '<span class="icon-btn disabled" aria-hidden="true">' + ICON.next + '</span>') +
         '</div>' +
       '</header>' +
-      place + svg + slotsHtml +
+      place +
+      '<section class="sky anim" style="--i:2">' + svg + '</section>' +
+      slotsHtml +
       '<div class="foot">' + syncBadge() + '</div>';
 
+    if (enter && isToday) animateSun(now.hour);
     const focus = app.querySelector('form [name="text"], form[data-form="place"] [name="place"]');
-    if (focus) focus.focus();
+    if (focus) focus.focus({ preventScroll: !ui.editPlace && !ui.adding && !ui.editing });
+  }
+
+  // ---------- animations ----------
+  function countUp() {
+    app.querySelectorAll('[data-count]').forEach((el) => {
+      const to = Number(el.dataset.count);
+      const t0 = performance.now(), dur = 900;
+      const step = (t) => {
+        const p = Math.min(1, (t - t0) / dur);
+        el.textContent = Math.round(to * easeOut(p));
+        if (p < 1) requestAnimationFrame(step);
+      };
+      el.textContent = '0';
+      requestAnimationFrame(step);
+    });
+  }
+  // The sun rises from 6:00 and travels along the arc to the current time.
+  function animateSun(target) {
+    const g = app.querySelector('.sun');
+    if (!g) return;
+    const from = 6, t0 = performance.now() + 450, dur = 1500;
+    const place = (h) => { const p = arcPoint(h); g.setAttribute('transform', 'translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ')'); };
+    place(from);
+    const step = (t) => {
+      const p = Math.max(0, Math.min(1, (t - t0) / dur));
+      place(from + (target - from) * easeOut(p));
+      if (p < 1 && g.isConnected) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
 
   // ---------- events ----------
   app.addEventListener('click', (e) => {
+    // Remember which day cell was tapped so its date morphs into the day title.
+    const link = e.target.closest('a[data-key]');
+    if (link) {
+      app.querySelectorAll('[style*="daytitle"]').forEach((el) => { el.style.viewTransitionName = ''; });
+      const target = app.querySelector('a.cell[data-key="' + link.dataset.key + '"] .cell-date');
+      if (target) target.style.viewTransitionName = 'daytitle';
+    }
+    const dirLink = e.target.closest('[data-dir]');
+    if (dirLink) navDir = dirLink.dataset.dir;
+
     const b = e.target.closest('[data-action]');
     if (!b) return;
     const a = b.dataset.action;
     const key = route().key;
     if (a === 'settings') return openSettings();
-    if (a === 'add') { ui = { editing: null, adding: b.dataset.slot, editPlace: false }; return render(); }
-    if (a === 'add-cancel' || a === 'item-cancel' || a === 'place-cancel') { ui = { editing: null, adding: null, editPlace: false }; return render(); }
-    if (a === 'item-edit') { ui = { editing: { slot: b.dataset.slot, id: b.dataset.id }, adding: null, editPlace: false }; return render(); }
-    if (a === 'place-edit') { ui = { editing: null, adding: null, editPlace: true }; return render(); }
+    if (a === 'add') { ui = blankUi(); ui.adding = b.dataset.slot; return render(); }
+    if (a === 'add-cancel' || a === 'item-cancel' || a === 'place-cancel') { ui = blankUi(); return render(); }
+    if (a === 'item-edit') { ui = blankUi(); ui.editing = { slot: b.dataset.slot, id: b.dataset.id }; return render(); }
+    if (a === 'place-edit') { ui = blankUi(); ui.editPlace = true; return render(); }
     if (a === 'item-delete') {
       const slot = b.dataset.slot, id = b.dataset.id;
-      ui.editing = null;
-      change((dd) => {
-        const list = ensureDay(dd, key)[slot];
-        const j = list.findIndex((it, n) => (itemObj(it).id || String(n)) === id);
-        if (j >= 0) list.splice(j, 1);
-      }, 'Remove item on ' + key);
+      const li = b.closest('li');
+      const doDelete = () => {
+        ui.editing = null;
+        change((dd) => {
+          const list = ensureDay(dd, key)[slot];
+          const j = list.findIndex((it, n) => (itemObj(it).id || String(n)) === id);
+          if (j >= 0) list.splice(j, 1);
+        }, 'Remove item on ' + key);
+      };
+      if (li && !reducedMotion()) { li.classList.add('leaving'); setTimeout(doDelete, 260); } else doDelete();
     }
   });
 
@@ -471,6 +536,7 @@
       const item = { id: uid(), text };
       if (where) item.where = where;
       ui.adding = slot; // keep the form open for quick entry of several items
+      ui.justAdded = item.id;
       change((dd) => { ensureDay(dd, key)[slot].push(Object.assign({}, item)); }, 'Add "' + text + '" on ' + key);
     } else if (kind === 'edit') {
       if (!text) return;
@@ -506,8 +572,27 @@
   });
 
   app.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && (ui.adding || ui.editing || ui.editPlace)) { ui = { editing: null, adding: null, editPlace: false }; render(); }
+    if (e.key === 'Escape' && (ui.adding || ui.editing || ui.editPlace)) { ui = blankUi(); render(); }
   });
+
+  // Swipe left / right on a day to move between days.
+  let touch = null;
+  app.addEventListener('touchstart', (e) => {
+    if (route().view !== 'day' || e.touches.length !== 1 || e.target.closest('input, form')) { touch = null; return; }
+    touch = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+  }, { passive: true });
+  app.addEventListener('touchend', (e) => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y;
+    const quick = Date.now() - touch.t < 600;
+    touch = null;
+    if (!quick || Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+    const days = tripDays(), i = days.indexOf(route().key);
+    const j = dx < 0 ? i + 1 : i - 1;
+    if (j < 0 || j >= days.length) return;
+    navDir = dx < 0 ? 'next' : 'prev';
+    location.hash = '#/day/' + days[j];
+  }, { passive: true });
 
   // ---------- settings dialog ----------
   const dlg = document.getElementById('settings');
@@ -548,7 +633,7 @@
         render();
         toast('Connected. Edits now save to GitHub.');
         if (local && local.data && Object.keys(local.data.days || {}).length && confirm('Upload the edits you made on this device to GitHub? (This replaces the plan days you edited here.)')) {
-          change((dd) => { Object.assign(ensureDays(dd), local.data.days); }, 'Upload edits from device');
+          change((dd) => { if (!dd.days) dd.days = {}; Object.assign(dd.days, local.data.days); }, 'Upload edits from device');
           localStorage.removeItem(LOCAL_KEY);
         }
       } catch (err) {
@@ -556,22 +641,35 @@
       }
     }
   });
-  function ensureDays(dd) { if (!dd.days) dd.days = {}; return dd.days; }
 
   // ---------- toast ----------
   let toastTimer;
   function toast(msg) {
     const t = document.getElementById('toast');
     t.textContent = msg; t.hidden = false;
+    t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { t.hidden = true; }, 4000);
   }
 
-  // ---------- start ----------
-  window.addEventListener('hashchange', () => { ui = { editing: null, adding: null, editPlace: false }; render(); window.scrollTo(0, 0); });
+  // ---------- navigation with view transitions ----------
+  window.addEventListener('hashchange', () => {
+    ui = blankUi();
+    const doRender = () => { render({ enter: true }); window.scrollTo(0, 0); };
+    const root = document.documentElement;
+    if (document.startViewTransition && !reducedMotion()) {
+      root.dataset.dir = navDir || (route().view === 'day' ? 'in' : 'out');
+      const t = document.startViewTransition(doRender);
+      t.ready.catch(() => {});
+      t.finished.catch(() => {}).finally(() => { delete root.dataset.dir; });
+    } else {
+      doRender();
+    }
+    navDir = '';
+  });
   // Refresh "now" (sun position, today highlight) every minute when idle.
-  setInterval(() => { if (!ui.adding && !ui.editing && !ui.editPlace && !dlg.open) render(); }, 60000);
+  setInterval(() => { if (!ui.adding && !ui.editing && !ui.editPlace && !dlg.open && !document.hidden) render(); }, 60000);
 
-  loadData().then((d) => { data = d; if (!syncState) syncState = hasGitHub() ? 'saved' : ''; render(); })
+  loadData().then((d) => { data = d; if (!syncState) syncState = hasGitHub() ? 'saved' : ''; render({ enter: true }); })
     .catch((e) => { app.innerHTML = '<p class="loading">' + esc(e.message) + '</p>'; });
 })();
