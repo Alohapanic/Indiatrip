@@ -504,7 +504,8 @@
             "lat": 9.4981,
             "lon": 76.3388,
             "label": "Alappuzha, Kerala, India"
-          }
+          },
+          "star": true
         },
         {
           "id": "vk19c",
