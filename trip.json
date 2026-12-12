@@ -492,7 +492,8 @@
             "lon": 76.3388,
             "label": "Alappuzha, Kerala, India"
           },
-          "time": "10:00"
+          "time": "10:00",
+          "star": true
         }
       ],
       "afternoon": [
@@ -504,8 +505,7 @@
             "lat": 9.4981,
             "lon": 76.3388,
             "label": "Alappuzha, Kerala, India"
-          },
-          "star": true
+          }
         },
         {
           "id": "vk19c",
