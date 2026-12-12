@@ -63,3 +63,10 @@ Expenses are **encrypted** with a family passphrase (AES-GCM, key derived with P
 ### Letterbox (adding costs without the passphrase)
 
 When a device unlocks expenses it publishes a public key (`inboxKey`) and keeps the private half inside the encrypted vault. Anyone with repo access can then post encrypted costs with `node tools/post-costs.js trip.json costs.json`; they land in `inbox`, unreadable to everyone. The next unlocked device opens them, adds them to the expenses and empties the inbox. Posting is one-way: it can't read existing expenses.
+
+## Install as an app
+
+The site is a Progressive Web App: icon files live in `icons/` (master `icon.svg`, PNGs for iPhone and Android, a maskable version), `manifest.webmanifest` names it "India trip", and `sw.js` keeps a copy for offline use (network first, so updates show straight away).
+
+- **iPhone (Safari):** Share → **Add to Home Screen**.
+- **Android (Chrome):** menu ⋮ → **Install app** (or **Add to Home screen**).

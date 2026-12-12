@@ -1505,6 +1505,11 @@
   // Refresh "now" (sun position, today highlight) every minute when idle.
   setInterval(() => { if (idle() && !dlg.open && !document.hidden) render(); }, 60000);
 
+  // Install as an app / work offline.
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  }
+
   loadData().then(async (d) => { data = d; if (!syncState) syncState = hasGitHub() ? 'saved' : ''; await openVault(); render({ enter: true }); })
     .catch((e) => { app.innerHTML = '<p class="loading">' + esc(e.message) + '</p>'; });
 })();
