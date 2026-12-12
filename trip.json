@@ -381,7 +381,8 @@
             "lat": 10.17464,
             "lon": 76.17453,
             "label": "Pallippuram, Munambam, Kochi, Kerala, India"
-          }
+          },
+          "star": true
         }
       ],
       "place": "Pallippuram",
