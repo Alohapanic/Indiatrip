@@ -661,5 +661,11 @@
       "stay": "Varmayil",
       "stayUrl": "https://maps.app.goo.gl/61khwWeKSthVwacj7"
     }
+  },
+  "vault": {
+    "v": 1,
+    "salt": "1IJzVPFi3ufBAM3Al3oFAA==",
+    "iv": "C16AlKvQgtDAo3eF",
+    "ct": "qWgz0VbS3V7EZAI3IRvr/QR1KcbVNFoXmLoelg8AZMlBQDZVX4bLHw=="
   }
 }
