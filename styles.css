@@ -419,3 +419,5 @@ html[data-dir=next] .day-title h1, html[data-dir=prev] .day-title h1 { view-tran
 .add-note { display: inline-flex; align-items: center; gap: 6px; align-self: center; min-height: 40px; padding: 0 14px; border: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 700; }
 .add-note svg { width: 16px; height: 16px; }
 .note-dot { width: 7px; height: 7px; border-radius: 50%; background: #E9A178; box-shadow: 0 0 0 2px #fff; }
+.star { color: #C9733F; }
+.panel-later.star-line .eyebrow-s { color: var(--apricot); }

@@ -406,36 +406,45 @@
     const nowMin = now.hour * 60;
 
     // ---- the Up next panel ----
-    let head = '', chip = '', title = '', sub = '', subGeo = null, flight = null, later = '';
+    // Order the day: timed items at their time, untimed ones at the start of
+    // their slot (morning 6:00, afternoon 12:00, evening 17:00), stable within.
+    all.forEach((x, n) => {
+      x.idx = n;
+      x.eff = x.min != null ? x.min : SLOTS[x.slot].from * 60;
+      x.end = x.min != null ? x.min : SLOTS[x.slot].to * 60;
+    });
+    // An untimed item is over once a timed item listed after it in the same slot has started.
+    all.forEach((x) => { if (x.min == null) all.forEach((y) => { if (y.slot === x.slot && y.idx > x.idx && y.min != null && y.min < x.end) x.end = y.min; }); });
+    const ordered = all.slice().sort((a, b) => a.eff - b.eff || a.idx - b.idx);
+    const star = all.find((x) => x.star) || null;
+    const titleOf = (x) => x.flight ? (x.t ? x.t + ' · ' : '') + 'Flight ' + x.flight.no
+      : (x.t && x.text.indexOf(x.t) < 0 ? x.t + ' · ' : '') + x.text;
+    const laterLine = (lbl, items) => '<div class="panel-later"><span class="eyebrow-s">' + esc(lbl) + '</span><span>' +
+      esc(items.map((x) => x.text).slice(0, 2).join(' · ') + (items.length > 2 ? ' +' + (items.length - 2) : '')) + '</span></div>';
+    let head = '', chip = '', title = '', sub = '', subGeo = null, flight = null, later = '', pick = null;
     if (isToday) {
-      const nextTimed = all.filter((x) => x.min != null && x.min >= nowMin).sort((a, b) => a.min - b.min)[0];
-      const curItems = all.filter((x) => x.slot === cur && x.min == null);
-      if (nextTimed) {
-        head = 'Up next'; chip = fmtIn(nextTimed.min - nowMin); title = nextTimed.flight ? nextTimed.t + ' · Flight ' + nextTimed.flight.no : (nextTimed.text.indexOf(nextTimed.t) >= 0 ? nextTimed.text : nextTimed.t + ' · ' + nextTimed.text);
-        sub = nextTimed.where || ''; subGeo = nextTimed.geo || null;
-        flight = nextTimed.flight ? nextTimed : null;
-      } else if (curItems.length) {
-        head = 'Right now · ' + SLOTS[cur].label; chip = String(Math.floor(now.hour)).padStart(2, '0') + ':' + String(Math.floor((now.hour % 1) * 60)).padStart(2, '0');
-        title = curItems[0].text; sub = curItems[0].where || ''; subGeo = curItems[0].geo || null;
-      } else {
-        const rest = all.filter((x) => x.slot > cur);
-        head = rest.length ? 'Up next · ' + SLOTS[rest[0].slot].label : 'Nothing else today';
-        title = rest.length ? rest[0].text : 'Free time'; sub = rest.length ? rest[0].where || '' : ''; subGeo = rest.length ? rest[0].geo || null : null;
-      }
-      if (!flight) flight = all.find((x) => x.flight && (x.min == null || x.min >= nowMin)) || null;
-      const after = nextTimed ? nextTimed.slot : cur;
-      const laterSlots = SLOTS.map((s, k) => ({ s, k, items: all.filter((x) => x.slot === k) })).filter((g) => g.k > after && g.items.length);
-      if (laterSlots.length) later = '<div class="panel-later"><span class="eyebrow-s">Later · ' + laterSlots[0].s.label + '</span><span>' + esc(laterSlots[0].items.map((x) => x.text).slice(0, 2).join(' · ') + (laterSlots[0].items.length > 2 ? ' +' + (laterSlots[0].items.length - 2) : '')) + '</span></div>';
+      const upcoming = ordered.filter((x) => x.end >= nowMin);
+      pick = upcoming[0] || null;
+      if (!pick) { head = 'Nothing else today'; title = 'Free time'; }
+      else if (pick.min != null) { head = 'Up next'; chip = fmtIn(pick.min - nowMin); }
+      else if (pick.eff <= nowMin) { head = 'Right now · ' + SLOTS[pick.slot].label; chip = String(Math.floor(now.hour)).padStart(2, '0') + ':' + String(Math.floor((now.hour % 1) * 60)).padStart(2, '0'); }
+      else head = 'Up next · ' + SLOTS[pick.slot].label;
+      flight = (pick && pick.flight ? pick : null) || upcoming.find((x) => x.flight) || null;
+      if (star && star !== pick && star.end >= nowMin) later += '<div class="panel-later star-line"><span class="eyebrow-s">★ Highlight' + (star.t ? ' · ' + esc(star.t) : ' · ' + SLOTS[star.slot].label) + '</span><span>' + esc(star.text) + '</span></div>';
+      const thenItem = pick && upcoming.find((x) => x !== pick && x !== star && x.slot === pick.slot);
+      if (thenItem && thenItem !== flight) later += laterLine('Then' + (thenItem.t ? ' · ' + thenItem.t : ''), [thenItem]);
+      const restSlots = SLOTS.map((s, k) => ({ s, k, items: upcoming.filter((x) => x.slot === k && x !== pick && x !== star) })).filter((g) => g.items.length && (!pick || g.k > pick.slot));
+      if (restSlots.length) later += laterLine('Later · ' + restSlots[0].s.label, restSlots[0].items);
     } else {
-      const first = all.filter((x) => x.min != null).sort((a, b) => a.min - b.min)[0] || all[0];
+      pick = star || ordered[0] || null;
       const n = diffDays(now.date, key);
-      head = isPast ? 'This day' : 'First up'; chip = isPast ? 'Past day' : (n === 1 ? 'Tomorrow' : 'in ' + n + ' days');
-      if (first) { title = (first.t ? first.t + ' · ' : '') + (first.flight ? 'Flight ' + first.flight.no : first.text); sub = first.where || ''; subGeo = first.geo || null; flight = first.flight ? first : null; }
-      else title = 'Nothing planned yet';
-      if (!flight) flight = all.find((x) => x.flight) || null;
+      head = (star ? '★ Highlight' : (isPast ? 'This day' : 'First up')); chip = isPast ? 'Past day' : (n === 1 ? 'Tomorrow' : 'in ' + n + ' days');
+      if (!pick) title = 'Nothing planned yet';
+      flight = (pick && pick.flight ? pick : null) || all.find((x) => x.flight) || null;
       const counts = SLOTS.map((s, k) => all.filter((x) => x.slot === k).length);
       later = '<div class="panel-later"><span class="eyebrow-s">The day</span><span>' + SLOTS.map((s, k) => s.label + ' ' + (counts[k] || '–')).join(' · ') + '</span></div>';
     }
+    if (pick) { title = titleOf(pick); sub = pick.where || ''; subGeo = pick.geo || null; }
     let pass = '';
     if (flight) {
       const f = flight.flight;
@@ -505,12 +514,13 @@
             '<input name="text" value="' + esc(it.text) + '" aria-label="What" required autocomplete="off">' +
             '<div class="row-tw"><input name="time" type="time" value="' + esc(t) + '" aria-label="Time (optional)">' +
             '<span class="geo-wrap"><input name="where" data-geo-search value="' + esc(it.where || '') + '" data-geo="' + esc(it.geo ? JSON.stringify(it.geo) : '') + '" data-geo-name="' + esc(it.geo ? it.where : '') + '" placeholder="Where? (optional)" aria-label="Where" autocomplete="off"></span></div>' +
+            '<label class="check"><input type="checkbox" name="star"' + (it.star ? ' checked' : '') + '> ★ Day\'s highlight (shown at the top)</label>' +
             '<div class="actions"><button type="button" class="danger" data-action="item-delete" data-slot="' + s.key + '" data-id="' + esc(id) + '">Delete</button><span class="grow"></span>' +
             '<button type="button" class="ghost" data-action="item-cancel">Cancel</button><button class="primary">Save</button></div></form></li>';
         }
         return '<li class="item' + (ui.justAdded === id ? ' pop' : '') + '" data-id="' + esc(id) + '">' +
           '<span class="item-time">' + esc(t) + (t && it.tz ? '<small>' + esc(tzShort(it.tz)) + '</small>' : '') + '</span>' +
-          '<div class="item-body"><button class="item-text" data-action="item-edit" data-slot="' + s.key + '" data-id="' + esc(id) + '">' + esc(it.text) + '</button>' +
+          '<div class="item-body"><button class="item-text" data-action="item-edit" data-slot="' + s.key + '" data-id="' + esc(id) + '">' + (it.star ? '<span class="star" aria-label="Highlight">★</span> ' : '') + esc(it.text) + '</button>' +
           (it.where ? '<a class="where" href="' + geoUrl(it.geo, it.where) + '" target="_blank" rel="noopener">' + ICON.pin + '<span>' + esc(it.where) + '</span></a>' : '') + '</div></li>';
       }).join('');
       const adding = ui.adding === s.key
@@ -518,6 +528,7 @@
           '<input name="text" placeholder="What are you doing?" aria-label="What" required autocomplete="off">' +
           '<div class="row-tw"><input name="time" type="time" aria-label="Time (optional)">' +
           '<span class="geo-wrap"><input name="where" data-geo-search placeholder="Where? (optional)" aria-label="Where" autocomplete="off"></span></div>' +
+          '<label class="check"><input type="checkbox" name="star"> ★ Day\'s highlight</label>' +
           '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="add-cancel">Done</button><button class="primary apricot">Add</button></div></form>'
         : '<button class="add" data-action="add" data-slot="' + s.key + '">' + ICON.plus + '<span>' + (items.length ? 'Add' : 'Free · add something') + '</span></button>';
       return '<section class="card slot anim slot-' + s.key + (k === cur ? ' current' : '') + (isToday && k < cur ? ' done' : '') + '" style="--i:' + (4 + k) + '">' +
@@ -771,6 +782,8 @@
     const where = String(fd.get('where') || '').trim();
     const time = String(fd.get('time') || '').trim();
     const whereGeo = readGeo(f.elements.where);
+    const starOn = !!fd.get('star');
+    const clearStars = (dday) => SLOTS.forEach((s) => dday[s.key].forEach((x) => { if (x && typeof x === 'object') delete x.star; }));
     const kind = f.dataset.form;
     if (kind === 'note') {
       if (!text) return;
@@ -788,7 +801,8 @@
       if (where && whereGeo) item.geo = whereGeo;
       ui.adding = slot; // keep the form open for quick entry of several items
       ui.justAdded = item.id;
-      change((dd) => { ensureDay(dd, key)[slot].push(Object.assign({}, item)); }, 'Add "' + text + '" on ' + key);
+      if (starOn) item.star = true;
+      change((dd) => { const dday = ensureDay(dd, key); if (starOn) clearStars(dday); dday[slot].push(Object.assign({}, item)); }, 'Add "' + text + '" on ' + key);
     } else if (kind === 'edit') {
       if (!text) return;
       const slot = f.dataset.slot, id = f.dataset.id;
@@ -802,6 +816,7 @@
         if (where) it.where = where; else delete it.where;
         if (where && whereGeo) it.geo = whereGeo; else if (!where || f.elements.where.value.trim() !== (itemObj(list[j]).where || '')) delete it.geo;
         if (time) it.time = time; else delete it.time;
+        if (starOn) { clearStars(ensureDay(dd, key)); it.star = true; } else delete it.star;
         list[j] = it;
       }, 'Edit item on ' + key);
     } else if (kind === 'place') {
