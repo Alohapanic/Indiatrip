@@ -665,26 +665,13 @@
   "vault": {
     "v": 1,
     "salt": "1IJzVPFi3ufBAM3Al3oFAA==",
-    "iv": "8va3W0iwSFE7dM1Z",
-    "ct": "OI8Ne1Ya65CvtLHrpfXpPw5/lFhQUFSnlewwd/4V8K54zg676N9LOTsTSMN7j6+k48WFXU4/zEWt5iRR9bqjODSAuV/RED10eHsumXMtWSSlSE4jWer8/+DMINx84nH834yiEcJRnoGpd9dSsHOMHcLKJz54Sqtcc5Wuail3jiSgy+a0ZZqPz1t4+ikkNSLjP0Jt9nl6oRt4Z9J1SoE5OER/rXwGdr5BBZD10tB/rCrRFhql4tUTpxLs/2chLA+m6kGVexYHFnzPm1+LCM6ErfCn5QCa8a8BkyDubmG/toPhA/9K0nqEf/jJCLffr/hSu3zFuzXOYMCBcWKmya6d3+f3SrEeje6S"
+    "iv": "KVUXo0aALMpYDjbq",
+    "ct": "XMjaWtb5PeTk0pU1fo4smScbVD0mGGHAcLsqGU+LYjd+canEhVZ1hXQKkSHq32asybd8yZSqmchiEcSaoqzRtSaNC4pSqWrsQ3ntPxF/a1C7UPsIhhAS0Qx14CtFw/axezPH6BNqnum2FK9rt9KWa8fN6PKS7KwIzYAVblSlZqrV0R1c+1vPIeOkHgSY1qKSWcbxIJtVe+9Gy8tPXE/zZphaZyWLCMLpm/a2v/og9cYfT2RNFb1/lTA/FMEfYKR4Ev5aVzr3tLQHNe0XeP+2Xqk90TxavZAt8NioH7J8Vnf8cwSYS92OOEfkyL8KJP4ew7emKamXIP+fcC/1JKNFjOpPvX17JTzM0Krr1rTo7C1gBhbs4zKkhCuP1qOCEbV/LCpyEzQwwab8kJtBgqLPmF1x939/qR4001iqxEfaEHCpFA4dzqTV8FX65a1JCYK36nagdXESE6FpatUxTJZN5P8wKsCkrVIISyBbY1eLO6Jh4gwYThNlskbiWaLECpQYJpCQ4qNQ+W1Hwbam4UBNNLnThjDBaMd4BS8kglfK6toFvqIbFrs1ViRhZR7mJaP5E1bBwn7P8XtcbtFXm4nI764qy97rnvh6Oldcj6I6snR8WLV10MEIpvgRnb7fzdMKNly98hXlchdxl0dHtddcNE9GMp7eUu+qN7M2hIGbUJI/l8yMBg=="
   },
   "inboxKey": {
     "kty": "EC",
     "crv": "P-256",
     "x": "6hw1kJnPBwlVoSvyA1F3cBEbrKwtfGGq42vqNV7odNI",
     "y": "3ZRxWHeEGkA5qVZtNnrpSl4HEbyTCprGgLCKEyHUY1g"
-  },
-  "inbox": [
-    {
-      "id": "LmxkzlkozMMbaMg",
-      "epk": {
-        "kty": "EC",
-        "crv": "P-256",
-        "x": "DKvYNpHRvnzUuuFOYaG5z_zLn0J-ZatUQcrfT-FTX64",
-        "y": "YWAw7eKNTpSWodXh2JrR82q1UUYSHn-nUwmCXRrS9CE"
-      },
-      "iv": "w7IZMXuDCjFTJzOW",
-      "ct": "dmD3TGP2c1v1QJ5W0eHudHtpeUCfIPV7jhMmyaC4UZdvYp9RuQKn8mFWlcN4B2GacB/gMXSr9pwxyPfJ9eT/JdD85w9TkQp23ss3W/pF/BnixNF/JxbtXyhhPrZkGYRLdRxvlsoZ6gHJMVmV8A39WWnTR740sh2CZCh/OfBtBvMFx4P66xpX5xYftirqxGPNj9HwWrbMzT8q0zEuwjXvwwFG8UankYIsDp7sywACk/JAjfIGS5fsr3VQ0d/774iw9f6pZXNtJgJwj/5UmufkgGu15H6cqYNpXrKQOGZWKmv+aGwQo2pDFYRc37M0ZhmevtVG7yufZej7hvtMLmcRXVgmYkQa9edIq2xKB+3ic+U7dCBYhogsNaexX8ZwCjc="
-    }
-  ]
+  }
 }
