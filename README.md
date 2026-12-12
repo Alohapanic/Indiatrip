@@ -59,3 +59,7 @@ python3 -m http.server 8000   # then open http://localhost:8000
 Costs can be added to any item, or as an expense of their own on a day, in **INR, AUD or LKR**, each with a category. Every day shows a spend chip under its date, and the **Spend** page (from the overview) shows the trip total in AUD, totals by category and by day, and the biggest spends.
 
 Expenses are **encrypted** with a family passphrase (AES-GCM, key derived with PBKDF2) and stored in `trip.json` under `vault`. Without the passphrase nobody can read amounts, even though the repository is public. The passphrase is remembered per device; it can't be recovered if lost. Exchange rates come from open.er-api.com (free, no key) and are cached for 12 hours.
+
+### Letterbox (adding costs without the passphrase)
+
+When a device unlocks expenses it publishes a public key (`inboxKey`) and keeps the private half inside the encrypted vault. Anyone with repo access can then post encrypted costs with `node tools/post-costs.js trip.json costs.json`; they land in `inbox`, unreadable to everyone. The next unlocked device opens them, adds them to the expenses and empties the inbox. Posting is one-way: it can't read existing expenses.

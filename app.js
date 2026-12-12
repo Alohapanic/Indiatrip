@@ -206,7 +206,7 @@
           const vaultChanged = (data.vault && data.vault.ct) !== (latest.data.vault && latest.data.vault.ct);
           data = latest.data;
           syncState = 'saved';
-          if (vaultChanged) await openVault();
+          if (vaultChanged) await openVault(); else setTimeout(inboxTick, 0);
           savedOk();
           return;
         } catch (e) {
@@ -305,18 +305,18 @@
     const key = await deriveKey(pass, vault.salt);
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(vault.iv) }, key, unb64(vault.ct));
     const o = JSON.parse(new TextDecoder().decode(pt));
-    return { items: o.items || {}, extras: o.extras || {} };
+    return { items: o.items || {}, extras: o.extras || {}, inboxPriv: o.inboxPriv || null };
   }
   async function openVault() {
     const pass = localStorage.getItem(PASS_KEY);
     if (!data.vault) { exp = pass ? emptyExp() : null; expState = pass ? 'open' : 'none'; return; }
     if (!pass) { exp = null; expState = 'locked'; return; }
-    try { exp = await decryptExp(data.vault, pass); expState = 'open'; }
+    try { exp = await decryptExp(data.vault, pass); expState = 'open'; setTimeout(inboxTick, 0); }
     catch (e) { exp = null; expState = 'locked'; }
   }
 
   // Save an expenses change: replayed on the freshest copy, then re-encrypted.
-  function changeExpenses(mut, message) {
+  function changeExpenses(mut, message, topMut) {
     const pass = localStorage.getItem(PASS_KEY);
     if (!pass || !exp) return;
     mut(exp);
@@ -324,6 +324,7 @@
     const persist = async (target) => {
       const cur = target.vault ? await decryptExp(target.vault, pass) : emptyExp();
       mut(cur);
+      if (topMut) await topMut(target, cur);
       target.vault = await encryptExp(cur, pass, target.vault ? target.vault.salt : null);
       return cur;
     };
@@ -357,6 +358,61 @@
     push();
   }
   function idle() { return !ui.adding && !ui.editing && !ui.editPlace && !ui.addingNote && !ui.addingExtra; }
+
+  // ---- letterbox: others can post encrypted costs; only unlocked devices can open them ----
+  // trip.json `inboxKey` = public ECDH P-256 key (JWK). Its private half lives inside the
+  // encrypted vault. Posted entries in `inbox`: { id, epk (sender's one-time public JWK), iv, ct }
+  // where ct is AES-GCM of JSON [{ k: 'YYYY-MM-DD|itemId', amt, cur, cat } | { day, text, amt, cur, cat }].
+  let inboxBusy = false;
+  async function inboxTick() {
+    if (inboxBusy || expState !== 'open' || !exp || !localStorage.getItem(PASS_KEY)) return;
+    inboxBusy = true;
+    try {
+      if (!exp.inboxPriv || !data.inboxKey) await setupInbox();
+      else if (Array.isArray(data.inbox) && data.inbox.length) await openInbox();
+    } catch (e) { /* try again next time */ } finally { inboxBusy = false; }
+  }
+  async function setupInbox() {
+    const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveKey']);
+    const pub = await crypto.subtle.exportKey('jwk', pair.publicKey);
+    const priv = await crypto.subtle.exportKey('jwk', pair.privateKey);
+    const pubJ = { kty: pub.kty, crv: pub.crv, x: pub.x, y: pub.y };
+    changeExpenses((e) => { if (!e.inboxPriv) e.inboxPriv = priv; }, 'Set up expenses letterbox', (target, cur) => {
+      if (cur.inboxPriv && cur.inboxPriv.x === priv.x) target.inboxKey = pubJ;
+      else if (cur.inboxPriv && !target.inboxKey) target.inboxKey = { kty: 'EC', crv: 'P-256', x: cur.inboxPriv.x, y: cur.inboxPriv.y };
+    });
+  }
+  async function openLetter(entry, privJwk) {
+    const priv = await crypto.subtle.importKey('jwk', privJwk, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveKey']);
+    const epk = await crypto.subtle.importKey('jwk', entry.epk, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    const key = await crypto.subtle.deriveKey({ name: 'ECDH', public: epk }, priv, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(entry.iv) }, key, unb64(entry.ct));
+    return JSON.parse(new TextDecoder().decode(pt));
+  }
+  function validCost(x) { return x && x.amt > 0 && CURS[x.cur] && catOf(x.cat).key === (x.cat || 'other'); }
+  async function openInbox() {
+    const letters = [];
+    for (const entry of data.inbox) {
+      try { letters.push({ id: entry.id, list: await openLetter(entry, exp.inboxPriv) }); } catch (e) { /* not for this key */ }
+    }
+    if (!letters.length) return;
+    const ids = letters.map((l) => l.id);
+    const apply = (e) => letters.forEach((l) => (Array.isArray(l.list) ? l.list : []).slice(0, 100).forEach((x, n) => {
+      if (!validCost(x)) return;
+      const cost = { amt: Math.round(x.amt * 100) / 100, cur: x.cur, cat: x.cat || 'other' };
+      if (x.k && /^\d{4}-\d{2}-\d{2}\|[\w-]+$/.test(x.k)) e.items[x.k] = cost;
+      else if (x.day && /^\d{4}-\d{2}-\d{2}$/.test(x.day) && x.text) {
+        const id = 'in' + String(l.id).replace(/[^\w]/g, '').slice(0, 12) + '-' + n;
+        const list = (e.extras[x.day] = e.extras[x.day] || []);
+        if (!list.some((y) => y.id === id)) list.push(Object.assign({ id, text: String(x.text).slice(0, 120) }, cost));
+      }
+    }));
+    changeExpenses(apply, 'Add costs from letterbox', (target) => {
+      target.inbox = (target.inbox || []).filter((x) => ids.indexOf(x.id) < 0);
+      if (!target.inbox.length) delete target.inbox;
+    });
+    toast('Added ' + letters.reduce((n, l) => n + (Array.isArray(l.list) ? l.list.length : 0), 0) + ' costs from the letterbox');
+  }
 
   // ---- rates: 1 AUD = n INR / n LKR (free, no key; cached for 12 hours) ----
   const FALLBACK_RATES = { AUD: 1, INR: 55, LKR: 195, approx: true, at: null };
