@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>India trip</title>
+  <meta name="theme-color" content="#FBF7F0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="app" aria-live="polite">
+    <p class="loading">Loading trip…</p>
+  </main>
+
+  <div id="toast" role="status" hidden></div>
+
+  <dialog id="settings">
+    <form method="dialog" id="settings-form">
+      <h2>Saving to GitHub</h2>
+      <p class="hint">
+        Without a token, your edits stay on this device only.
+        With a token, every edit is saved to <code>trip.json</code> in the repository,
+        so everyone sees the same plan.
+      </p>
+      <label>GitHub token
+        <input name="token" type="password" autocomplete="off" placeholder="github_pat_…">
+      </label>
+      <div class="row2">
+        <label>Owner <input name="owner" autocomplete="off"></label>
+        <label>Repository <input name="repo" autocomplete="off"></label>
+      </div>
+      <div class="row2">
+        <label>Branch <input name="branch" autocomplete="off"></label>
+        <label>File <input name="path" autocomplete="off"></label>
+      </div>
+      <p class="hint" id="settings-status"></p>
+      <div class="actions">
+        <button type="button" class="ghost" data-action="export">Download JSON</button>
+        <span class="grow"></span>
+        <button type="button" class="ghost" data-action="settings-cancel">Cancel</button>
+        <button type="button" class="primary" data-action="settings-save">Save &amp; connect</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "trip": {
+    "title": "India trip",
+    "start": "2026-12-16",
+    "end": "2027-01-11",
+    "timezone": "Asia/Kolkata"
+  },
+  "days": {}
+}
