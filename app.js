@@ -112,6 +112,7 @@
     return (w[0][0] + w[1].slice(0, 2)).toUpperCase();
   }
   function heat(n) { return HEAT[Math.min(3, n)]; }
+  function keyLabel(key) { if (key === 'pre') return 'Before the trip'; const l = label(key); return l.wd + ' ' + l.date + ' ' + l.mon; }
   function label(key) {
     const d = parseDate(key);
     return { wd: WD[d.getDay()], date: d.getDate(), mon: MON[d.getMonth()], year: d.getFullYear() };
@@ -402,7 +403,7 @@
       if (!validCost(x)) return;
       const cost = { amt: Math.round(x.amt * 100) / 100, cur: x.cur, cat: x.cat || 'other' };
       if (x.k && /^\d{4}-\d{2}-\d{2}\|[\w-]+$/.test(x.k)) e.items[x.k] = cost;
-      else if (x.day && /^\d{4}-\d{2}-\d{2}$/.test(x.day) && x.text) {
+      else if (x.day && (x.day === 'pre' || /^\d{4}-\d{2}-\d{2}$/.test(x.day)) && x.text) {
         const id = 'in' + String(l.id).replace(/[^\w]/g, '').slice(0, 12) + '-' + n;
         const list = (e.extras[x.day] = e.extras[x.day] || []);
         if (!list.some((y) => y.id === id)) list.push(Object.assign({ id, text: String(x.text).slice(0, 120) }, cost));
@@ -444,6 +445,7 @@
 
   // Default currency from where the day is.
   function curFor(key) {
+    if (key === 'pre') return 'AUD';
     const d = (data.days && data.days[key]) || {};
     const s = ((d.placeGeo && d.placeGeo.label) || '') + ' ' + (d.place || '');
     if (/sri lanka|kandy|nuwara|koggala|colombo|galle|mirissa|ella|ramboda|negombo/i.test(s)) return 'LKR';
@@ -572,7 +574,13 @@
     refreshRates();
     const days = tripDays();
     const all = [];
-    const perDay = days.map((k) => { const c = dayCosts(k); c.forEach((x) => all.push(Object.assign({ key: k }, x))); return { k, home: sumBy(c).home }; });
+    const perDay = ['pre'].concat(days).map((k) => { const c = dayCosts(k); c.forEach((x) => all.push(Object.assign({ key: k }, x))); return { k, home: sumBy(c).home }; });
+    const pre = (exp.extras.pre || []);
+    const preForm = '<form class="item-form" data-form="extra" data-day="pre"><input name="text" placeholder="What did you buy? e.g. Gifts at Toymate" aria-label="Purchase" required autocomplete="off">' + costFields('pre', null, '') +
+      '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="extra-cancel">Cancel</button><button class="primary apricot">Add</button></div></form>';
+    const preCard = '<section class="card extras anim" style="--i:2" aria-label="Before the trip"><div class="card-title">Before the trip</div>' +
+      pre.map((x) => '<div class="extra-row"><i style="background:' + catOf(x.cat).color + '"></i><span>' + esc(x.text) + '</span><b>' + esc(money(x.amt, x.cur)) + '</b><button class="note-x" data-action="extra-delete" data-day="pre" data-id="' + esc(x.id) + '" aria-label="Remove purchase">×</button></div>').join('') +
+      (ui.addingExtra ? preForm : '<button class="add" data-action="extra-add">' + ICON.plus + '<span>Add a pre-trip purchase</span></button>') + '</section>';
     const tot = sumBy(all);
     const cats = CATS.map((c) => {
       const list = all.filter((x) => x.cat === c.key);
@@ -598,16 +606,16 @@
           '<div class="cat-bar"><span style="width:' + Math.max(3, (c.home / maxCat) * 100).toFixed(1) + '%;background:' + c.color + ';--j:' + n + '"></span></div></div>').join('')
           : '<p class="muted">Add a cost to any item, or use “Add an expense” on a day.</p>') +
       '</section>' +
+      preCard +
       '<section class="card anim" style="--i:3" aria-label="By day"><div class="card-title">By day</div>' +
         '<div class="day-bars">' + perDay.map((p, n) => {
-          const lb = label(p.k);
-          return '<a href="#/day/' + p.k + '" class="day-bar' + (p.k === now.date ? ' today' : '') + '" aria-label="' + esc(lb.wd + ' ' + lb.date + ' ' + lb.mon + ': ' + approxHome(p.home)) + '" title="' + esc(lb.date + ' ' + lb.mon + ' · ' + approxHome(p.home)) + '">' +
+          return '<a href="' + (p.k === 'pre' ? '#/spend' : '#/day/' + p.k) + '" class="day-bar' + (p.k === now.date ? ' today' : '') + (p.k === 'pre' ? ' pre' : '') + '" aria-label="' + esc(keyLabel(p.k) + ': ' + approxHome(p.home)) + '" title="' + esc(keyLabel(p.k) + ' · ' + approxHome(p.home)) + '">' +
             '<span style="height:' + (p.home ? Math.max(4, (p.home / maxDay) * 100) : 0).toFixed(1) + '%;--j:' + n + '"></span></a>';
         }).join('') + '</div>' +
-        '<div class="day-bars-axis"><span>16 Dec</span><span>25 Dec</span><span>1 Jan</span><span>11 Jan</span></div>' +
+        '<div class="day-bars-axis"><span>Before</span><span>16 Dec</span><span>25 Dec</span><span>1 Jan</span><span>11 Jan</span></div>' +
       '</section>' +
       (top.length ? '<section class="card anim" style="--i:4" aria-label="Biggest spends"><div class="card-title">Biggest spends</div>' +
-        top.map((x) => { const lb = label(x.key); return '<a class="top-row" href="#/day/' + x.key + '"><i style="background:' + catOf(x.cat).color + '"></i><span class="top-text">' + esc(x.text) + '<small>' + esc(lb.wd + ' ' + lb.date + ' ' + lb.mon + ' · ' + catOf(x.cat).label) + '</small></span><b>' + esc(money(x.amt, x.cur)) + '</b></a>'; }).join('') +
+        top.map((x) => '<a class="top-row" href="' + (x.key === 'pre' ? '#/spend' : '#/day/' + x.key) + '"><i style="background:' + catOf(x.cat).color + '"></i><span class="top-text">' + esc(x.text) + '<small>' + esc(keyLabel(x.key) + ' · ' + catOf(x.cat).label) + '</small></span><b>' + esc(money(x.amt, x.cur)) + '</b></a>').join('') +
       '</section>' : '') +
       '<div class="foot spend-foot">' + syncBadge() + '<button class="ghost" data-action="lock">' + ICON.lock + '<span>Lock on this device</span></button></div>';
   }
@@ -712,7 +720,7 @@
         '<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct) + '"><span style="width:' + pct.toFixed(1) + '%"></span></div>' +
         '<div class="hero-foot"><span>' + filled + ' of ' + total * 3 + ' slots planned</span><span>' + cities.length + (cities.length === 1 ? ' place' : ' places') + '</span></div>' +
         '<a class="btn apricot wide" href="#/day/' + openKey + '" data-key="' + openKey + '">' + (idx >= 0 ? 'Open today' : 'Open day 1') + '</a>' +
-        '<a class="spend-link" href="#/spend">' + (expState === 'open' ? '<span>Spend so far</span><b>≈ ' + esc(approxHome(sumBy(tripDays().flatMap(dayCosts)).home)) + '</b>' : '<span>' + ICON.lock + ' Expenses</span><b>' + (expState === 'locked' ? 'Unlock' : 'Set up') + '</b>') + ICON.next + '</a>' +
+        '<a class="spend-link" href="#/spend">' + (expState === 'open' ? '<span>Spend so far</span><b>≈ ' + esc(approxHome(sumBy(['pre'].concat(tripDays()).flatMap(dayCosts)).home)) + '</b>' : '<span>' + ICON.lock + ' Expenses</span><b>' + (expState === 'locked' ? 'Unlock' : 'Set up') + '</b>') + ICON.next + '</a>' +
       '</header>' +
       '<section class="band anim" style="--i:1" aria-label="Calendar heatmap">' +
         '<div class="weekdays">' + WD.map((w) => '<span>' + w + '</span>').join('') + '</div>' +
@@ -1248,8 +1256,8 @@
     if (a === 'extra-add') { ui = blankUi(); ui.addingExtra = true; render(); const f = app.querySelector('form[data-form="extra"]'); if (f) f.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }); return; }
     if (a === 'extra-cancel') { ui = blankUi(); return render(); }
     if (a === 'extra-delete') {
-      const id = b.dataset.id;
-      changeExpenses((e) => { e.extras[key] = (e.extras[key] || []).filter((x) => x.id !== id); if (!e.extras[key].length) delete e.extras[key]; }, 'Update expenses');
+      const id = b.dataset.id, dk = b.dataset.day || key;
+      changeExpenses((e) => { e.extras[dk] = (e.extras[dk] || []).filter((x) => x.id !== id); if (!e.extras[dk].length) delete e.extras[dk]; }, 'Update expenses');
       return;
     }
     if (a === 'lock') { localStorage.removeItem(PASS_KEY); exp = null; expState = data.vault ? 'locked' : 'none'; return render(); }
@@ -1306,8 +1314,9 @@
       const cost = readCost(fd);
       if (!text || !cost) { toast('Add what it was and the amount'); return; }
       const x = Object.assign({ id: uid(), text }, cost);
+      const dk = f.dataset.day || key;
       ui.addingExtra = false;
-      changeExpenses((e) => { const l = (e.extras[key] = e.extras[key] || []); if (!l.some((y) => y.id === x.id)) l.push(Object.assign({}, x)); }, 'Update expenses');
+      changeExpenses((e) => { const l = (e.extras[dk] = e.extras[dk] || []); if (!l.some((y) => y.id === x.id)) l.push(Object.assign({}, x)); }, 'Update expenses');
       return;
     }
     if (kind === 'note') {

@@ -673,5 +673,18 @@
     "crv": "P-256",
     "x": "6hw1kJnPBwlVoSvyA1F3cBEbrKwtfGGq42vqNV7odNI",
     "y": "3ZRxWHeEGkA5qVZtNnrpSl4HEbyTCprGgLCKEyHUY1g"
-  }
+  },
+  "inbox": [
+    {
+      "id": "Lmxkzyoj60lvw5g",
+      "epk": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "lecSFJiQpJe_jzfKXQWlVJNykzQeQ_ePxz1S9aNLgXc",
+        "y": "DzOlyCuAR0l8LPhUn46ci7uCBwKqHM7D54cnH6JzA2s"
+      },
+      "iv": "WmGV0xinK2NNmN4i",
+      "ct": "aCQd2Z/T4nMx/0GK9k1+rqTT+GyuvpPMhUDgcOu0Bp+aQZH1QdDK2uYELZ6+R0atxIVXYezQa1UaDupNgoISiLn5xvxduBZbExPeBlLeSbYGXPOmpYIXYx0bOZtalZrI5B+apnm9SpPdskOXvhOzq7ZJ0LTUd3xhF76ajRq1HdkLT71gcWI00bh2fSCQu7y2eUiyt/hKRUJjYIF2p4ox"
+    }
+  ]
 }

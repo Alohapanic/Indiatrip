@@ -593,3 +593,5 @@ select { width: 100%; min-height: 46px; padding: 8px 12px; border-radius: 14px; 
 .tl-tip > svg { width: 16px; height: 16px; fill: #D9884F; flex: none; }
 .tl-tip span { flex: 1; }
 .tl-item, .tl-item:last-child { border-bottom: 0; padding-bottom: 4px; }
+.day-bar.pre span { background: var(--apricot); }
+.day-bar.pre { margin-right: 6px; }
