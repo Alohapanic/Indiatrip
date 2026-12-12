@@ -406,3 +406,4 @@ html[data-dir=next] .day-title h1, html[data-dir=prev] .day-title h1 { view-tran
 .tomorrow .eyebrow-s { color: rgba(59, 31, 58, 0.75); }
 .tomorrow-text { font-size: 15px; font-weight: 700; }
 .panel-later > span:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.item-time small { display: block; font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: 0.06em; }

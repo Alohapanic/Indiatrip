@@ -43,13 +43,26 @@
       "afternoon": [
         {
           "id": "s04",
-          "text": "Whole family at Kochi Terminal 3 by 13:15",
+          "text": "At Kochi airport T3 by 13:15",
           "where": "Cochin International Airport Terminal 3"
         },
         {
           "id": "s05",
-          "text": "Flight UL 168 (SriLankan, PNR FQHCLH, Economy, 30 kg bags) – dep Kochi T3 16:15 → arr Colombo 17:25",
-          "where": "Cochin International Airport Terminal 3"
+          "text": "Flight UL 168 · Kochi → Colombo",
+          "where": "Cochin International Airport Terminal 3",
+          "time": "16:15",
+          "flight": {
+            "airline": "SriLankan",
+            "pnr": "FQHCLH",
+            "bags": 30,
+            "no": "UL 168",
+            "fromTerm": "T3",
+            "dep": "16:15",
+            "to": "CMB",
+            "toTerm": "",
+            "arr": "17:25",
+            "from": "COK"
+          }
         }
       ],
       "evening": [
@@ -214,11 +227,23 @@
       "morning": [
         {
           "id": "s28",
-          "text": "Parents leave hotel ~03:00–03:30 (transfer to book)"
+          "text": "Parents leave the hotel ~03:00 (transfer to book)"
         },
         {
           "id": "s29",
-          "text": "Parents fly UL 165, 08:05 → Kochi 09:15"
+          "text": "Parents' flight UL 165 · Colombo → Kochi",
+          "time": "08:05",
+          "flight": {
+            "airline": "SriLankan",
+            "pnr": "9Z2BUS",
+            "no": "UL 165",
+            "fromTerm": "",
+            "dep": "08:05",
+            "to": "COK",
+            "toTerm": "",
+            "arr": "09:15",
+            "from": "CMB"
+          }
         }
       ],
       "afternoon": [
@@ -230,7 +255,7 @@
       "evening": [
         {
           "id": "s31",
-          "text": "Transfer to airport ~21:30 (to book) for UL 604 at 00:35"
+          "text": "Transfer to the airport ~21:30 (to book)"
         },
         {
           "id": "s32",
@@ -239,7 +264,7 @@
         },
         {
           "id": "s35",
-          "text": "Check in for UL 604 (PNR FQHCLH, 30 kg bags) – departs 00:35 after midnight",
+          "text": "Check in for UL 604 (leaves after midnight)",
           "where": "Bandaranaike International Airport"
         }
       ]
@@ -250,15 +275,29 @@
       "morning": [
         {
           "id": "s33",
-          "text": "Flight UL 604 (SriLankan, PNR FQHCLH, Economy) – dep Colombo 00:35 → arr Melbourne T2 16:00",
-          "where": "Bandaranaike International Airport"
+          "text": "Flight UL 604 · Colombo → Melbourne",
+          "where": "Bandaranaike International Airport",
+          "time": "00:35",
+          "flight": {
+            "airline": "SriLankan",
+            "pnr": "FQHCLH",
+            "bags": 30,
+            "no": "UL 604",
+            "fromTerm": "",
+            "dep": "00:35",
+            "to": "MEL",
+            "toTerm": "T2",
+            "arr": "16:00",
+            "from": "CMB"
+          }
         }
       ],
       "afternoon": [
         {
           "id": "s34",
-          "text": "Land 16:00 – declare all food (tea, spices, sweets) on the incoming card",
-          "where": "Melbourne Airport Terminal 2"
+          "text": "Land in Melbourne · declare food at customs",
+          "where": "Melbourne Airport Terminal 2",
+          "tz": "Australia/Melbourne"
         }
       ],
       "evening": []
@@ -304,12 +343,27 @@
       "morning": [
         {
           "id": "fl16a",
-          "text": "At Melbourne T2 by ~04:10 (3 hrs before) – choose seats at check-in",
-          "where": "Melbourne Airport Terminal 2"
+          "text": "At Melbourne airport T2 by 04:10",
+          "where": "Melbourne Airport Terminal 2",
+          "tz": "Australia/Melbourne"
         },
         {
           "id": "fl16b",
-          "text": "Flight UL 609 (SriLankan, PNR FQHCLH, agent ref YZVFNP, Economy, 30 kg bags) – dep Melbourne T2 07:10 → arr Colombo 12:10"
+          "text": "Flight UL 609 · Melbourne → Colombo",
+          "time": "07:10",
+          "flight": {
+            "airline": "SriLankan",
+            "pnr": "FQHCLH",
+            "bags": 30,
+            "no": "UL 609",
+            "fromTerm": "T2",
+            "dep": "07:10",
+            "to": "CMB",
+            "toTerm": "",
+            "arr": "12:10",
+            "from": "MEL"
+          },
+          "tz": "Australia/Melbourne"
         }
       ],
       "afternoon": [
@@ -320,8 +374,21 @@
         },
         {
           "id": "fl16d",
-          "text": "Flight UL 167 (SriLankan, PNR FQHCLH) – dep Colombo 14:05 → arr Kochi T3 15:15",
-          "where": "Cochin International Airport Terminal 3"
+          "text": "Flight UL 167 · Colombo → Kochi",
+          "where": "Cochin International Airport Terminal 3",
+          "time": "14:05",
+          "flight": {
+            "airline": "SriLankan",
+            "pnr": "FQHCLH",
+            "bags": 30,
+            "no": "UL 167",
+            "fromTerm": "",
+            "dep": "14:05",
+            "to": "COK",
+            "toTerm": "T3",
+            "arr": "15:15",
+            "from": "CMB"
+          }
         }
       ],
       "evening": [],

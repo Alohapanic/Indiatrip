@@ -77,17 +77,12 @@
   }
   function itemObj(it) { return typeof it === 'string' ? { text: it, where: '' } : it; }
 
-  // "Now" in the trip's time zone (India by default).
+  // "Now" on this device: its own clock and time zone, which phones switch
+  // automatically while travelling. Item times are converted into it.
+  const deviceTz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })();
   function nowInTrip() {
-    const tz = (data && data.trip.timezone) || 'Asia/Kolkata';
-    try {
-      const parts = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
-      const g = (t) => parts.find((p) => p.type === t).value;
-      return { date: g('year') + '-' + g('month') + '-' + g('day'), hour: Number(g('hour')) + Number(g('minute')) / 60 };
-    } catch (e) {
-      const n = new Date();
-      return { date: fmtDate(n), hour: n.getHours() + n.getMinutes() / 60 };
-    }
+    const n = new Date();
+    return { date: fmtDate(n), hour: n.getHours() + n.getMinutes() / 60 };
   }
   function slotIndexForHour(h) { return h < 12 ? 0 : h < 17 ? 1 : 2; }
 
@@ -334,6 +329,16 @@
     const m = String(it.text || '').match(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/);
     return m ? m[1].padStart(2, '0') + ':' + m[2] : '';
   }
+  // Minutes a time zone is ahead of UTC on a given date.
+  function tzOffset(tz, key) {
+    try {
+      const at = new Date(key + 'T12:00:00Z');
+      const p = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(at);
+      const g = (t) => Number(p.find((x) => x.type === t).value);
+      return Math.round((Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute')) - at.getTime()) / 60000);
+    } catch (e) { return 0; }
+  }
+  function tzShort(tz) { return ({ 'Australia/Melbourne': 'MEL', 'Asia/Colombo': 'CMB', 'Asia/Kolkata': 'IST' })[tz] || tz.split('/').pop().slice(0, 3).toUpperCase(); }
   function toMin(t) { const [h, m] = t.split(':').map(Number); return h * 60 + m; }
   function fmtIn(mins) {
     if (mins <= 0) return 'now';
@@ -344,6 +349,11 @@
   function airport(name) { const n = name.trim().toLowerCase(); return IATA[n] || n.slice(0, 3).toUpperCase(); }
   // Recognise flight items such as "Flight UL 168 (…, PNR FQHCLH, …) – dep Kochi T3 16:15 → arr Colombo 17:25".
   function parseFlight(it) {
+    if (it.flight && it.flight.no) {
+      const f = it.flight;
+      return { no: f.no, pnr: f.pnr || '', airline: f.airline || '', bags: f.bags ? String(f.bags) : '',
+        from: f.from || '', fromTerm: f.fromTerm || '', dep: f.dep || it.time || '', to: f.to || '', toName: f.toName || '', toTerm: f.toTerm || '', arr: f.arr || '' };
+    }
     const text = String(it.text || '');
     if (!/flight/i.test(text)) return null;
     const no = text.match(/\b([A-Z]{2}|[A-Z]\d|\d[A-Z])\s?(\d{2,4})\b/);
@@ -388,7 +398,9 @@
     SLOTS.forEach((s, k) => d[s.key].forEach((it0) => {
       const it = itemObj(it0);
       const t = itemTime(it);
-      all.push(Object.assign({}, it, { slot: k, t, min: t ? toMin(t) : null, flight: parseFlight(it) }));
+      const itemTz = it.tz || data.trip.timezone || 'Asia/Kolkata';
+      const shift = deviceTz && itemTz !== deviceTz ? tzOffset(itemTz, key) - tzOffset(deviceTz, key) : 0;
+      all.push(Object.assign({}, it, { slot: k, t, min: t ? toMin(t) - shift : null, flight: parseFlight(it) }));
     }));
     const nowMin = now.hour * 60;
 
@@ -428,10 +440,10 @@
       const f = flight.flight;
       const same = title.indexOf(f.no) >= 0;
       pass = '<div class="pass">' +
-        '<div class="pass-top"><span class="eyebrow-s">' + (same ? 'Boarding pass' : 'Then · ' + esc(f.dep)) + '</span><span class="pass-airline">' + esc([f.airline, 'Economy'].filter(Boolean).join(' · ')) + '</span></div>' +
+        '<div class="pass-top"><span class="eyebrow-s">' + (same ? 'Boarding pass' : 'Then · ' + esc(f.dep)) + '</span><span class="pass-airline">' + esc(f.airline) + '</span></div>' +
         (f.from ? '<div class="pass-route"><div><b>' + esc(f.from) + '</b><span>' + esc(f.dep + (f.fromTerm ? ' · Terminal ' + f.fromTerm.slice(1) : '')) + '</span></div>' +
           '<svg viewBox="0 0 40 20" aria-hidden="true"><path d="M2 10h34M30 4l6 6-6 6"/></svg>' +
-          '<div class="r"><b>' + esc(f.to) + '</b><span>' + esc(f.arr + ' · ' + (f.toTerm ? 'Terminal ' + f.toTerm.slice(1) : f.toName)) + '</span></div></div>' : '') +
+          '<div class="r"><b>' + esc(f.to) + '</b><span>' + esc([f.arr, f.toTerm ? 'Terminal ' + f.toTerm.slice(1) : f.toName].filter(Boolean).join(' · ')) + '</span></div></div>' : '') +
         '<div class="pass-foot"><b>' + esc(f.no) + '</b>' + (f.pnr ? '<span>PNR <b>' + esc(f.pnr) + '</b></span>' : '') + (f.bags ? '<span>' + esc(f.bags) + ' kg</span>' : '') +
           '<span class="grow"></span>' + (f.pnr ? '<button type="button" class="copy" data-action="copy" data-copy="' + esc(f.pnr) + '">Copy PNR</button>' : '') + '</div>' +
         '</div>';
@@ -496,7 +508,7 @@
             '<button type="button" class="ghost" data-action="item-cancel">Cancel</button><button class="primary">Save</button></div></form></li>';
         }
         return '<li class="item' + (ui.justAdded === id ? ' pop' : '') + '" data-id="' + esc(id) + '">' +
-          '<span class="item-time">' + esc(t) + '</span>' +
+          '<span class="item-time">' + esc(t) + (t && it.tz ? '<small>' + esc(tzShort(it.tz)) + '</small>' : '') + '</span>' +
           '<div class="item-body"><button class="item-text" data-action="item-edit" data-slot="' + s.key + '" data-id="' + esc(id) + '">' + esc(it.text) + '</button>' +
           (it.where ? '<a class="where" href="' + geoUrl(it.geo, it.where) + '" target="_blank" rel="noopener">' + ICON.pin + '<span>' + esc(it.where) + '</span></a>' : '') + '</div></li>';
       }).join('');
