@@ -673,5 +673,18 @@
     "crv": "P-256",
     "x": "6hw1kJnPBwlVoSvyA1F3cBEbrKwtfGGq42vqNV7odNI",
     "y": "3ZRxWHeEGkA5qVZtNnrpSl4HEbyTCprGgLCKEyHUY1g"
-  }
+  },
+  "inbox": [
+    {
+      "id": "LmxkzlkozMMbaMg",
+      "epk": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "DKvYNpHRvnzUuuFOYaG5z_zLn0J-ZatUQcrfT-FTX64",
+        "y": "YWAw7eKNTpSWodXh2JrR82q1UUYSHn-nUwmCXRrS9CE"
+      },
+      "iv": "w7IZMXuDCjFTJzOW",
+      "ct": "dmD3TGP2c1v1QJ5W0eHudHtpeUCfIPV7jhMmyaC4UZdvYp9RuQKn8mFWlcN4B2GacB/gMXSr9pwxyPfJ9eT/JdD85w9TkQp23ss3W/pF/BnixNF/JxbtXyhhPrZkGYRLdRxvlsoZ6gHJMVmV8A39WWnTR740sh2CZCh/OfBtBvMFx4P66xpX5xYftirqxGPNj9HwWrbMzT8q0zEuwjXvwwFG8UankYIsDp7sywACk/JAjfIGS5fsr3VQ0d/774iw9f6pZXNtJgJwj/5UmufkgGu15H6cqYNpXrKQOGZWKmv+aGwQo2pDFYRc37M0ZhmevtVG7yufZej7hvtMLmcRXVgmYkQa9edIq2xKB+3ic+U7dCBYhogsNaexX8ZwCjc="
+    }
+  ]
 }
