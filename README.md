@@ -53,3 +53,9 @@ The site will be at `https://alohapanic.github.io/Indiatrip/`.
 ```sh
 python3 -m http.server 8000   # then open http://localhost:8000
 ```
+
+## Expenses (private)
+
+Costs can be added to any item, or as an expense of their own on a day, in **INR, AUD or LKR**, each with a category. Every day shows a spend chip under its date, and the **Spend** page (from the overview) shows the trip total in AUD, totals by category and by day, and the biggest spends.
+
+Expenses are **encrypted** with a family passphrase (AES-GCM, key derived with PBKDF2) and stored in `trip.json` under `vault`. Without the passphrase nobody can read amounts, even though the repository is public. The passphrase is remembered per device; it can't be recovered if lost. Exchange rates come from open.er-api.com (free, no key) and are cached for 12 hours.

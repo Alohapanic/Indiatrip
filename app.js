@@ -28,6 +28,7 @@
     bed: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="2"/></svg>',
     plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
     gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
     info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
     edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>'
   };
@@ -43,7 +44,7 @@
 
   const app = document.getElementById('app');
   const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function blankUi() { return { editing: null, adding: null, editPlace: false, addingNote: false, justAdded: null, starPop: false }; }
+  function blankUi() { return { editing: null, adding: null, editPlace: false, addingNote: false, addingExtra: false, justAdded: null, starPop: false, passError: '' }; }
 
   // ---------- helpers ----------
   function esc(s) {
@@ -199,9 +200,11 @@
           const latest = await ghGet();
           mutate(latest.data);
           await ghPut(latest.data, latest.sha, message);
+          const vaultChanged = (data.vault && data.vault.ct) !== (latest.data.vault && latest.data.vault.ct);
           data = latest.data;
           syncState = 'saved';
-          if (!ui.adding && !ui.editing && !ui.editPlace && !ui.addingNote) render(); else updateSync();
+          if (vaultChanged) await openVault();
+          if (idle()) render(); else updateSync();
           return;
         } catch (e) {
           if ((e.status === 409 || e.status === 422) && attempt < 2) continue;
@@ -214,10 +217,276 @@
     });
   }
 
+  // ---------- expenses (encrypted with a family passphrase) ----------
+  // trip.json holds them in `vault` as AES-GCM ciphertext; without the passphrase
+  // nobody can read amounts. Decrypted shape:
+  //   { items: { 'YYYY-MM-DD|itemId': { amt, cur, cat } },
+  //     extras: { 'YYYY-MM-DD': [ { id, text, amt, cur, cat } ] } }
+  const PASS_KEY = 'indiatrip.pass';
+  const RATES_KEY = 'indiatrip.rates';
+  const HOME = 'AUD';
+  const CURS = {
+    INR: { sym: '₹', locale: 'en-IN', label: 'INR' },
+    AUD: { sym: 'A$', locale: 'en-AU', label: 'AUD' },
+    LKR: { sym: 'Rs ', locale: 'en-LK', label: 'LKR' }
+  };
+  const CATS = [
+    { key: 'food', label: 'Food', color: '#E9A178' },
+    { key: 'transport', label: 'Transport', color: '#2C7466' },
+    { key: 'stay', label: 'Stay', color: '#8E3B76' },
+    { key: 'activities', label: 'Tickets & activities', color: '#5B3A8E' },
+    { key: 'shopping', label: 'Shopping', color: '#A93F63' },
+    { key: 'gifts', label: 'Gifts', color: '#C9733F' },
+    { key: 'other', label: 'Other', color: '#8C7A8A' }
+  ];
+  const catOf = (k) => CATS.find((c) => c.key === k) || CATS[CATS.length - 1];
+  let exp = null;            // decrypted expenses, or null when locked / not set up
+  let expState = 'none';     // 'none' (no vault, no passphrase), 'locked', 'open'
+
+  const emptyExp = () => ({ items: {}, extras: {} });
+  function b64(bytes) { let s = ''; bytes.forEach((b) => { s += String.fromCharCode(b); }); return btoa(s); }
+  function unb64(s) { const bin = atob(s); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
+  const keyCache = {};
+  async function deriveKey(pass, saltB64) {
+    const ck = saltB64 + '|' + pass;
+    if (keyCache[ck]) return keyCache[ck];
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(saltB64), iterations: 200000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    keyCache[ck] = key;
+    return key;
+  }
+  async function encryptExp(obj, pass, saltB64) {
+    const salt = saltB64 || b64(crypto.getRandomValues(new Uint8Array(16)));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveKey(pass, salt);
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(obj)));
+    return { v: 1, salt, iv: b64(iv), ct: b64(new Uint8Array(ct)) };
+  }
+  async function decryptExp(vault, pass) {
+    const key = await deriveKey(pass, vault.salt);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(vault.iv) }, key, unb64(vault.ct));
+    const o = JSON.parse(new TextDecoder().decode(pt));
+    return { items: o.items || {}, extras: o.extras || {} };
+  }
+  async function openVault() {
+    const pass = localStorage.getItem(PASS_KEY);
+    if (!data.vault) { exp = pass ? emptyExp() : null; expState = pass ? 'open' : 'none'; return; }
+    if (!pass) { exp = null; expState = 'locked'; return; }
+    try { exp = await decryptExp(data.vault, pass); expState = 'open'; }
+    catch (e) { exp = null; expState = 'locked'; }
+  }
+
+  // Save an expenses change: replayed on the freshest copy, then re-encrypted.
+  function changeExpenses(mut, message) {
+    const pass = localStorage.getItem(PASS_KEY);
+    if (!pass || !exp) return;
+    mut(exp);
+    render();
+    const persist = async (target) => {
+      const cur = target.vault ? await decryptExp(target.vault, pass) : emptyExp();
+      mut(cur);
+      target.vault = await encryptExp(cur, pass, target.vault ? target.vault.salt : null);
+      return cur;
+    };
+    if (!hasGitHub()) {
+      saveQueue = saveQueue.then(async () => {
+        try { exp = await persist(data); localStorage.setItem(LOCAL_KEY, JSON.stringify({ data })); syncState = 'local'; updateSync(); }
+        catch (e) { toast('Could not save the expense on this device'); }
+      });
+      return;
+    }
+    syncState = 'saving';
+    updateSync();
+    saveQueue = saveQueue.then(async () => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const latest = await ghGet();
+          const cur = await persist(latest.data);
+          await ghPut(latest.data, latest.sha, message);
+          data = latest.data; exp = cur; syncState = 'saved';
+          if (idle()) render(); else updateSync();
+          return;
+        } catch (e) {
+          if ((e.status === 409 || e.status === 422) && attempt < 2) continue;
+          syncState = 'error'; updateSync();
+          toast((e.message || 'Save failed') + '. The expense is shown but not saved.');
+          return;
+        }
+      }
+    });
+  }
+  function idle() { return !ui.adding && !ui.editing && !ui.editPlace && !ui.addingNote && !ui.addingExtra; }
+
+  // ---- rates: 1 AUD = n INR / n LKR (free, no key; cached for 12 hours) ----
+  const FALLBACK_RATES = { AUD: 1, INR: 55, LKR: 195, approx: true, at: null };
+  function rates() {
+    try { const r = JSON.parse(localStorage.getItem(RATES_KEY)); if (r && r.INR && r.LKR) return r; } catch (e) { /* none */ }
+    return FALLBACK_RATES;
+  }
+  let ratesLoading = false;
+  async function refreshRates() {
+    const r = rates();
+    if (ratesLoading || (r.fetched && Date.now() - r.fetched < 12 * 3600 * 1000)) return;
+    ratesLoading = true;
+    try {
+      const j = await (await fetch('https://open.er-api.com/v6/latest/AUD')).json();
+      if (j && j.rates && j.rates.INR && j.rates.LKR) {
+        localStorage.setItem(RATES_KEY, JSON.stringify({ AUD: 1, INR: j.rates.INR, LKR: j.rates.LKR, at: (j.time_last_update_utc || '').slice(5, 16), fetched: Date.now() }));
+        if (idle()) render();
+      }
+    } catch (e) { /* keep cached or approximate rates */ } finally { ratesLoading = false; }
+  }
+  function approxHome(x) { return money(Math.round(x), HOME); }
+  function toHome(amt, cur) { const r = rates(); return cur === HOME ? amt : amt / (r[cur] || 1); }
+  function money(amt, cur) {
+    const c = CURS[cur] || CURS.INR;
+    const digits = Math.abs(amt) < 100 && amt % 1 ? 2 : 0;
+    return c.sym + new Intl.NumberFormat(c.locale, { maximumFractionDigits: digits, minimumFractionDigits: 0 }).format(amt);
+  }
+
+  // Default currency from where the day is.
+  function curFor(key) {
+    const d = (data.days && data.days[key]) || {};
+    const s = ((d.placeGeo && d.placeGeo.label) || '') + ' ' + (d.place || '');
+    if (/sri lanka|kandy|nuwara|koggala|colombo|galle|mirissa|ella|ramboda|negombo/i.test(s)) return 'LKR';
+    if (/australia|melbourne/i.test(s)) return 'AUD';
+    return 'INR';
+  }
+  // A first guess at the category from the item's words.
+  function guessCat(text) {
+    const t = String(text || '').toLowerCase();
+    if (/flight|transfer|taxi|cab|uber|tuk|train|bus|drive|van|airport|ferry|petrol|fuel/.test(t)) return 'transport';
+    if (/hotel|stay|check-in|check in|room|homestay|resort/.test(t)) return 'stay';
+    if (/breakfast|lunch|dinner|tea|coffee|food|snack|restaurant|crab|seafood|meal|drinks?/.test(t)) return 'food';
+    if (/ticket|temple|museum|fort|whale|boat|safari|tour|show|entry|park|garden|falls|lake/.test(t)) return 'activities';
+    if (/shop|market|bazaar|buy|souvenir/.test(t)) return 'shopping';
+    if (/gift|birthday|wedding|retirement|present/.test(t)) return 'gifts';
+    return 'other';
+  }
+
+  // Everything spent on one day.
+  function dayCosts(key) {
+    if (!exp) return [];
+    const out = [];
+    const d = day(key);
+    SLOTS.forEach((s) => d[s.key].forEach((it0, n) => {
+      const it = itemObj(it0);
+      const c = exp.items[key + '|' + (it.id || String(n))];
+      if (c && c.amt) out.push({ text: it.text, amt: c.amt, cur: c.cur, cat: c.cat || 'other' });
+    }));
+    (exp.extras[key] || []).forEach((x) => { if (x.amt) out.push({ text: x.text, amt: x.amt, cur: x.cur, cat: x.cat || 'other', extra: true }); });
+    return out;
+  }
+  function sumBy(costs) {
+    const byCur = {};
+    let home = 0;
+    costs.forEach((c) => { byCur[c.cur] = (byCur[c.cur] || 0) + c.amt; home += toHome(c.amt, c.cur); });
+    return { byCur, home };
+  }
+  function curList(byCur) { return ['INR', 'LKR', 'AUD'].filter((c) => byCur[c]).map((c) => money(byCur[c], c)).join(' · '); }
+
+  // The spend chip shown at the top of a day.
+  function spendChip(key) {
+    if (expState === 'locked') return '<a class="spend-chip locked" href="#/spend">' + ICON.lock + '<span>Expenses</span></a>';
+    if (expState !== 'open') return '';
+    const s = sumBy(dayCosts(key));
+    if (!Object.keys(s.byCur).length) return '<button class="spend-chip empty" data-action="extra-add">' + ICON.plus + '<span>Spend</span></button>';
+    const one = Object.keys(s.byCur).length === 1 && s.byCur[HOME] == null;
+    return '<a class="spend-chip" href="#/spend"><span>' + esc(curList(s.byCur)) + '</span>' + (one || Object.keys(s.byCur).length > 1 ? '<b>≈ ' + esc(approxHome(s.home)) + '</b>' : '') + '</a>';
+  }
+
+  // The cost fields in the add / edit forms.
+  function costFields(key, cost, text) {
+    if (expState === 'locked') return '<a class="cost-locked" href="#/spend">' + ICON.lock + '<span>Unlock expenses to add a cost</span></a>';
+    if (expState !== 'open') return '';
+    const cur = (cost && cost.cur) || curFor(key);
+    const cat = (cost && cost.cat) || guessCat(text);
+    return '<div class="cost-row">' +
+      '<input name="amt" type="text" inputmode="decimal" placeholder="Cost" aria-label="Cost (optional)" value="' + esc(cost && cost.amt ? String(cost.amt) : '') + '" autocomplete="off">' +
+      '<div class="cur-switch" role="radiogroup" aria-label="Currency">' +
+        ['INR', 'AUD', 'LKR'].map((c) => '<label><input type="radio" name="cur" value="' + c + '"' + (c === cur ? ' checked' : '') + '><span>' + CURS[c].sym.trim() + '</span></label>').join('') +
+      '</div></div>' +
+      '<select name="cat" aria-label="Category">' + CATS.map((c) => '<option value="' + c.key + '"' + (c.key === cat ? ' selected' : '') + '>' + esc(c.label) + '</option>').join('') + '</select>';
+  }
+  function readCost(fd) {
+    const amt = parseFloat(String(fd.get('amt') || '').replace(/[, ]/g, ''));
+    if (!(amt > 0)) return null;
+    let cat = String(fd.get('cat') || 'other');
+    if (cat === 'other' && fd.get('text')) cat = guessCat(fd.get('text'));
+    return { amt: Math.round(amt * 100) / 100, cur: String(fd.get('cur') || 'INR'), cat };
+  }
+
+  // ---- the Spend summary page ----
+  function renderSpend(enter) {
+    document.body.className = 'spend';
+    const head = '<header class="day-head anim" style="--i:0"><a class="icon-btn" href="#/" aria-label="Back to overview">' + ICON.back + '</a>' +
+      '<div class="day-title"><h1>Spend</h1><div class="muted small">Whole trip</div></div><span class="icon-btn" style="visibility:hidden"></span></header>';
+    if (expState !== 'open') {
+      const setup = expState === 'none';
+      app.innerHTML = head +
+        '<form class="card pass-card anim" style="--i:1" data-form="' + (setup ? 'pass-set' : 'pass-unlock') + '">' +
+          '<div class="pass-icon">' + ICON.lock + '</div>' +
+          '<h2>' + (setup ? 'Keep expenses private' : 'Unlock expenses') + '</h2>' +
+          '<p class="muted">' + (setup
+            ? 'Amounts are saved scrambled, so only people with this passphrase can see them. Share it with family privately. It can’t be recovered if lost.'
+            : 'Enter the family passphrase. It’s remembered on this device.') + '</p>' +
+          '<input name="pass" type="password" placeholder="Passphrase" autocomplete="current-password" required minlength="' + (setup ? 6 : 1) + '">' +
+          (setup ? '<input name="pass2" type="password" placeholder="Repeat passphrase" autocomplete="new-password" required>' : '') +
+          '<p class="pass-error" role="alert">' + esc(ui.passError || '') + '</p>' +
+          '<button class="primary apricot wide">' + (setup ? 'Start tracking' : 'Unlock') + '</button>' +
+        '</form>';
+      ui.passError = '';
+      const f = app.querySelector('[name=pass]'); if (f) f.focus({ preventScroll: true });
+      return;
+    }
+    refreshRates();
+    const days = tripDays();
+    const all = [];
+    const perDay = days.map((k) => { const c = dayCosts(k); c.forEach((x) => all.push(Object.assign({ key: k }, x))); return { k, home: sumBy(c).home }; });
+    const tot = sumBy(all);
+    const cats = CATS.map((c) => {
+      const list = all.filter((x) => x.cat === c.key);
+      return Object.assign({}, c, { home: sumBy(list).home, n: list.length });
+    }).filter((c) => c.n).sort((a, b) => b.home - a.home);
+    const maxCat = cats.length ? cats[0].home : 1;
+    const maxDay = Math.max(1, ...perDay.map((p) => p.home));
+    const r = rates();
+    const now = nowInTrip();
+    const top = all.slice().sort((a, b) => toHome(b.amt, b.cur) - toHome(a.amt, a.cur)).slice(0, 5);
+
+    app.innerHTML = head +
+      '<section class="hero spend-hero anim" style="--i:1">' +
+        '<div class="hero-arch" aria-hidden="true">' + FLOWER + '</div>' +
+        '<span class="eyebrow">Trip spend · in ' + HOME + '</span>' +
+        '<div class="spend-total">≈ ' + esc(approxHome(tot.home)) + '</div>' +
+        '<div class="spend-curs">' + (Object.keys(tot.byCur).length ? esc(curList(tot.byCur)) : 'Nothing recorded yet') + '</div>' +
+        '<div class="hero-foot"><span>' + all.length + (all.length === 1 ? ' expense' : ' expenses') + '</span><span>' + (r.approx ? 'Approximate rates' : '1 A$ = ₹' + r.INR.toFixed(1) + ' · Rs ' + r.LKR.toFixed(0)) + '</span></div>' +
+      '</section>' +
+      '<section class="card anim" style="--i:2" aria-label="By category"><div class="card-title">By category</div>' +
+        (cats.length ? cats.map((c, n) => '<div class="cat-row">' +
+          '<div class="cat-top"><span><i style="background:' + c.color + '"></i>' + esc(c.label) + '</span><b>' + esc(approxHome(c.home)) + '</b><span class="muted small">' + Math.round((c.home / (tot.home || 1)) * 100) + '%</span></div>' +
+          '<div class="cat-bar"><span style="width:' + Math.max(3, (c.home / maxCat) * 100).toFixed(1) + '%;background:' + c.color + ';--j:' + n + '"></span></div></div>').join('')
+          : '<p class="muted">Add a cost to any item, or use “Add an expense” on a day.</p>') +
+      '</section>' +
+      '<section class="card anim" style="--i:3" aria-label="By day"><div class="card-title">By day</div>' +
+        '<div class="day-bars">' + perDay.map((p, n) => {
+          const lb = label(p.k);
+          return '<a href="#/day/' + p.k + '" class="day-bar' + (p.k === now.date ? ' today' : '') + '" aria-label="' + esc(lb.wd + ' ' + lb.date + ' ' + lb.mon + ': ' + approxHome(p.home)) + '" title="' + esc(lb.date + ' ' + lb.mon + ' · ' + approxHome(p.home)) + '">' +
+            '<span style="height:' + (p.home ? Math.max(4, (p.home / maxDay) * 100) : 0).toFixed(1) + '%;--j:' + n + '"></span></a>';
+        }).join('') + '</div>' +
+        '<div class="day-bars-axis"><span>16 Dec</span><span>25 Dec</span><span>1 Jan</span><span>11 Jan</span></div>' +
+      '</section>' +
+      (top.length ? '<section class="card anim" style="--i:4" aria-label="Biggest spends"><div class="card-title">Biggest spends</div>' +
+        top.map((x) => { const lb = label(x.key); return '<a class="top-row" href="#/day/' + x.key + '"><i style="background:' + catOf(x.cat).color + '"></i><span class="top-text">' + esc(x.text) + '<small>' + esc(lb.wd + ' ' + lb.date + ' ' + lb.mon + ' · ' + catOf(x.cat).label) + '</small></span><b>' + esc(money(x.amt, x.cur)) + '</b></a>'; }).join('') +
+      '</section>' : '') +
+      '<div class="foot spend-foot">' + syncBadge() + '<button class="ghost" data-action="lock">' + ICON.lock + '<span>Lock on this device</span></button></div>';
+  }
+
   // ---------- routing ----------
   function route() {
     const m = location.hash.match(/^#\/day\/(\d{4}-\d{2}-\d{2})$/);
     if (m && tripDays().includes(m[1])) return { view: 'day', key: m[1] };
+    if (location.hash === '#/spend') return { view: 'spend' };
     return { view: 'overview' };
   }
 
@@ -242,7 +511,7 @@
     const enter = !!(opts && opts.enter) && !reducedMotion();
     const r = route();
     app.classList.toggle('enter', enter);
-    if (r.view === 'day') renderDay(r.key, enter); else renderOverview(enter);
+    if (r.view === 'day') renderDay(r.key, enter); else if (r.view === 'spend') renderSpend(enter); else renderOverview(enter);
     ui.justAdded = null;
     ui.starPop = false;
   }
@@ -309,6 +578,7 @@
         '<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct) + '"><span style="width:' + pct.toFixed(1) + '%"></span></div>' +
         '<div class="hero-foot"><span>' + filled + ' of ' + total * 3 + ' slots planned</span><span>' + cities.length + (cities.length === 1 ? ' place' : ' places') + '</span></div>' +
         '<a class="btn apricot wide" href="#/day/' + openKey + '" data-key="' + openKey + '">' + (idx >= 0 ? 'Open today' : 'Open day 1') + '</a>' +
+        '<a class="spend-link" href="#/spend">' + (expState === 'open' ? '<span>Spend so far</span><b>≈ ' + esc(approxHome(sumBy(tripDays().flatMap(dayCosts)).home)) + '</b>' : '<span>' + ICON.lock + ' Expenses</span><b>' + (expState === 'locked' ? 'Unlock' : 'Set up') + '</b>') + ICON.next + '</a>' +
       '</header>' +
       '<section class="band anim" style="--i:1" aria-label="Calendar heatmap">' +
         '<div class="weekdays">' + WD.map((w) => '<span>' + w + '</span>').join('') + '</div>' +
@@ -517,13 +787,17 @@
             '<input name="text" value="' + esc(it.text) + '" aria-label="What" required autocomplete="off">' +
             '<div class="row-tw"><input name="time" type="time" value="' + esc(t) + '" aria-label="Time (optional)">' +
             '<span class="geo-wrap"><input name="where" data-geo-search value="' + esc(it.where || '') + '" data-geo="' + esc(it.geo ? JSON.stringify(it.geo) : '') + '" data-geo-name="' + esc(it.geo ? it.where : '') + '" placeholder="Where? (optional)" aria-label="Where" autocomplete="off"></span></div>' +
+            costFields(key, exp && exp.items[key + '|' + id], it.text) +
             '<div class="actions"><button type="button" class="danger" data-action="item-delete" data-slot="' + s.key + '" data-id="' + esc(id) + '">Delete</button><span class="grow"></span>' +
             '<button type="button" class="ghost" data-action="item-cancel">Cancel</button><button class="primary">Save</button></div></form></li>';
         }
         return '<li class="item' + (ui.justAdded === id ? ' pop' : '') + '" data-id="' + esc(id) + '">' +
           '<span class="item-time">' + esc(t) + (t && it.tz ? '<small>' + esc(tzShort(it.tz)) + '</small>' : '') + '</span>' +
           '<div class="item-body"><button class="item-text" data-action="item-edit" data-slot="' + s.key + '" data-id="' + esc(id) + '">' + esc(it.text) + '</button>' +
-          (it.where ? '<a class="where" href="' + geoUrl(it.geo, it.where) + '" target="_blank" rel="noopener">' + ICON.pin + '<span>' + esc(it.where) + '</span></a>' : '') + '</div>' +
+          ((it.where || (exp && exp.items[key + '|' + id])) ? '<div class="item-meta">' +
+            (it.where ? '<a class="where" href="' + geoUrl(it.geo, it.where) + '" target="_blank" rel="noopener">' + ICON.pin + '<span>' + esc(it.where) + '</span></a>' : '') +
+            (exp && exp.items[key + '|' + id] ? '<span class="cost-chip" style="--c:' + catOf(exp.items[key + '|' + id].cat).color + '">' + esc(money(exp.items[key + '|' + id].amt, exp.items[key + '|' + id].cur)) + '</span>' : '') +
+            '</div>' : '') + '</div>' +
           '<button class="star-btn' + (it.star ? ' on' : '') + '" data-action="star" data-slot="' + s.key + '" data-id="' + esc(id) + '" aria-pressed="' + (it.star ? 'true' : 'false') + '" aria-label="Highlight of the day">' + STAR + '</button></li>';
       }).join('');
       const adding = ui.adding === s.key
@@ -531,6 +805,7 @@
           '<input name="text" placeholder="What are you doing?" aria-label="What" required autocomplete="off">' +
           '<div class="row-tw"><input name="time" type="time" aria-label="Time (optional)">' +
           '<span class="geo-wrap"><input name="where" data-geo-search placeholder="Where? (optional)" aria-label="Where" autocomplete="off"></span></div>' +
+          costFields(key, null, '') +
           '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="add-cancel">Done</button><button class="primary apricot">Add</button></div></form>'
         : '<button class="add" data-action="add" data-slot="' + s.key + '">' + ICON.plus + '<span>' + (items.length ? 'Add' : 'Free · add something') + '</span></button>';
       return '<section class="card slot anim slot-' + s.key + (k === cur ? ' current' : '') + (isToday && k < cur ? ' done' : '') + '" style="--i:' + (4 + k) + '">' +
@@ -548,6 +823,16 @@
         (ui.addingNote ? noteForm : '') + '</section>'
       : '';
     const addNoteBtn = ui.addingNote ? '' : '<button class="add-note" data-action="note-add">' + ICON.info + '<span>Add an info note</span></button>';
+    // ---- spends that aren't plans ----
+    const extras = (exp && exp.extras[key]) || [];
+    const extraForm = '<form class="item-form" data-form="extra"><input name="text" placeholder="What was it? e.g. Tuk-tuk, snacks" aria-label="Expense" required autocomplete="off">' + costFields(key, null, '') +
+      '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="extra-cancel">Cancel</button><button class="primary apricot">Add</button></div></form>';
+    const extrasHtml = expState === 'open' && (extras.length || ui.addingExtra)
+      ? '<section class="card extras anim" style="--i:7" aria-label="Other spends"><div class="card-title">Other spends</div>' +
+        extras.map((x) => '<div class="extra-row"><i style="background:' + catOf(x.cat).color + '"></i><span>' + esc(x.text) + '</span><b>' + esc(money(x.amt, x.cur)) + '</b><button class="note-x" data-action="extra-delete" data-id="' + esc(x.id) + '" aria-label="Remove expense">×</button></div>').join('') +
+        (ui.addingExtra ? extraForm : '') + '</section>'
+      : '';
+    const addExtraBtn = expState === 'open' && !ui.addingExtra ? '<button class="add-note" data-action="extra-add">' + ICON.plus + '<span>Add an expense</span></button>' : '';
 
     // ---- tomorrow ----
     let tomorrow = '';
@@ -568,13 +853,14 @@
           (i < days.length - 1 ? '<a class="icon-btn" href="#/day/' + days[i + 1] + '" data-dir="next" aria-label="Next day">' + ICON.next + '</a>' : '<span class="icon-btn disabled" aria-hidden="true">' + ICON.next + '</span>') +
         '</div>' +
       '</header>' +
+      (spendChip(key) ? '<div class="spend-row anim" style="--i:0">' + spendChip(key) + '</div>' : '') +
       panel +
       '<div class="tiles anim" style="--i:2">' + weatherTile + routeTile + '</div>' +
-      notesHtml + place + slotsHtml + addNoteBtn + tomorrow +
+      notesHtml + place + slotsHtml + extrasHtml + '<div class="add-row">' + addExtraBtn + addNoteBtn + '</div>' + tomorrow +
       '<div class="foot">' + syncBadge() + '</div>';
 
     if (d.place) loadWeather(key, d.place, raw.placeGeo);
-    const focus = app.querySelector('form[data-form="add"] [name="text"], form[data-form="edit"] [name="text"], form[data-form="place"] [name="place"], form[data-form="note"] [name="text"]');
+    const focus = app.querySelector('form[data-form="add"] [name="text"], form[data-form="edit"] [name="text"], form[data-form="place"] [name="place"], form[data-form="note"] [name="text"], form[data-form="extra"] [name="text"]');
     if (focus) focus.focus({ preventScroll: !ui.editPlace && !ui.adding && !ui.editing });
   }
 
@@ -793,6 +1079,14 @@
       flyStar(b, target, apply);
       return;
     }
+    if (a === 'extra-add') { ui = blankUi(); ui.addingExtra = true; render(); const f = app.querySelector('form[data-form="extra"]'); if (f) f.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }); return; }
+    if (a === 'extra-cancel') { ui = blankUi(); return render(); }
+    if (a === 'extra-delete') {
+      const id = b.dataset.id;
+      changeExpenses((e) => { e.extras[key] = (e.extras[key] || []).filter((x) => x.id !== id); if (!e.extras[key].length) delete e.extras[key]; }, 'Update expenses');
+      return;
+    }
+    if (a === 'lock') { localStorage.removeItem(PASS_KEY); exp = null; expState = data.vault ? 'locked' : 'none'; return render(); }
     if (a === 'note-add') { ui = blankUi(); ui.addingNote = true; return render(); }
     if (a === 'note-delete') {
       const id = b.dataset.id;
@@ -828,6 +1122,28 @@
     const whereGeo = readGeo(f.elements.where);
     const clearStars = (dday) => SLOTS.forEach((s) => dday[s.key].forEach((x) => { if (x && typeof x === 'object') delete x.star; }));
     const kind = f.dataset.form;
+    if (kind === 'pass-set' || kind === 'pass-unlock') {
+      const pass = String(fd.get('pass') || '');
+      if (kind === 'pass-set') {
+        if (pass.length < 6) { ui.passError = 'Use at least 6 characters.'; return render(); }
+        if (pass !== String(fd.get('pass2') || '')) { ui.passError = 'The two passphrases don’t match.'; return render(); }
+        localStorage.setItem(PASS_KEY, pass); exp = emptyExp(); expState = 'open';
+        changeExpenses(() => {}, 'Set up expenses');
+        return;
+      }
+      (data.vault ? decryptExp(data.vault, pass) : Promise.resolve(emptyExp())).then((o) => {
+        localStorage.setItem(PASS_KEY, pass); exp = o; expState = 'open'; render({ enter: true });
+      }, () => { ui.passError = 'That passphrase didn’t work.'; render(); });
+      return;
+    }
+    if (kind === 'extra') {
+      const cost = readCost(fd);
+      if (!text || !cost) { toast('Add what it was and the amount'); return; }
+      const x = Object.assign({ id: uid(), text }, cost);
+      ui.addingExtra = false;
+      changeExpenses((e) => { (e.extras[key] = e.extras[key] || []).push(Object.assign({}, x)); }, 'Update expenses');
+      return;
+    }
     if (kind === 'note') {
       if (!text) return;
       const note = { id: uid(), text };
@@ -845,21 +1161,31 @@
       ui.adding = slot; // keep the form open for quick entry of several items
       ui.justAdded = item.id;
       change((dd) => { ensureDay(dd, key)[slot].push(Object.assign({}, item)); }, 'Add "' + text + '" on ' + key);
+      const addCost = expState === 'open' ? readCost(fd) : null;
+      if (addCost) changeExpenses((e) => { e.items[key + '|' + item.id] = Object.assign({}, addCost); }, 'Update expenses');
     } else if (kind === 'edit') {
       if (!text) return;
       const slot = f.dataset.slot, id = f.dataset.id;
+      const before = day(key)[slot].map(itemObj).find((it, n) => (it.id || String(n)) === id);
+      const finalId = (before && before.id) || uid();
       ui.editing = null;
       change((dd) => {
         const list = ensureDay(dd, key)[slot];
         const j = list.findIndex((it, n) => (itemObj(it).id || String(n)) === id);
         if (j < 0) return;
         const it = Object.assign({}, itemObj(list[j]), { text });
-        if (!it.id) it.id = uid();
+        if (!it.id) it.id = finalId;
         if (where) it.where = where; else delete it.where;
         if (where && whereGeo) it.geo = whereGeo; else if (!where || f.elements.where.value.trim() !== (itemObj(list[j]).where || '')) delete it.geo;
         if (time) it.time = time; else delete it.time;
         list[j] = it;
       }, 'Edit item on ' + key);
+      if (expState === 'open') {
+        const cost = readCost(fd), ck = key + '|' + finalId, old = exp.items[ck] || exp.items[key + '|' + id];
+        if (JSON.stringify(cost) !== JSON.stringify(old || null)) {
+          changeExpenses((e) => { delete e.items[key + '|' + id]; if (cost) e.items[ck] = Object.assign({}, cost); else delete e.items[ck]; }, 'Update expenses');
+        }
+      }
     } else if (kind === 'place') {
       const placeV = String(fd.get('place') || '').trim();
       const stayV = String(fd.get('stay') || '').trim();
@@ -892,7 +1218,7 @@
   });
 
   app.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && (ui.adding || ui.editing || ui.editPlace || ui.addingNote)) { ui = blankUi(); render(); }
+    if (e.key === 'Escape' && (ui.adding || ui.editing || ui.editPlace || ui.addingNote || ui.addingExtra)) { ui = blankUi(); render(); }
   });
 
   // Swipe left / right on a day to move between days.
@@ -949,6 +1275,7 @@
         try { local = JSON.parse(localStorage.getItem(LOCAL_KEY)); } catch (err) { local = null; }
         data = r.data;
         syncState = 'saved';
+        await openVault();
         dlg.close();
         render();
         toast('Connected. Edits now save to GitHub.');
@@ -988,8 +1315,8 @@
     navDir = '';
   });
   // Refresh "now" (sun position, today highlight) every minute when idle.
-  setInterval(() => { if (!ui.adding && !ui.editing && !ui.editPlace && !ui.addingNote && !dlg.open && !document.hidden) render(); }, 60000);
+  setInterval(() => { if (idle() && !dlg.open && !document.hidden) render(); }, 60000);
 
-  loadData().then((d) => { data = d; if (!syncState) syncState = hasGitHub() ? 'saved' : ''; render({ enter: true }); })
+  loadData().then(async (d) => { data = d; if (!syncState) syncState = hasGitHub() ? 'saved' : ''; await openVault(); render({ enter: true }); })
     .catch((e) => { app.innerHTML = '<p class="loading">' + esc(e.message) + '</p>'; });
 })();
