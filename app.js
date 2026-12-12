@@ -457,6 +457,37 @@
     return { amt: Math.round(amt * 100) / 100, cur: String(fd.get('cur') || 'INR'), cat };
   }
 
+  // ---- one-time import link: #/import/<base64url JSON list of costs> ----
+  // Lets costs be prepared outside the app without ever putting amounts in the
+  // public file: they are only encrypted and saved after you confirm on an
+  // unlocked device. Entries: { k: 'YYYY-MM-DD|itemId', t: label, amt, cur, cat }.
+  function decodeImport(s) {
+    try {
+      const json = new TextDecoder().decode(unb64(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)));
+      const list = JSON.parse(json);
+      return Array.isArray(list) ? list.filter((x) => x && /^\d{4}-\d{2}-\d{2}\|[\w-]+$/.test(x.k) && x.amt > 0 && CURS[x.cur] && catOf(x.cat).key === (x.cat || 'other')).slice(0, 50) : [];
+    } catch (e) { return []; }
+  }
+  function renderImport(payload) {
+    if (expState !== 'open') { location.hash = '#/spend'; toast('Unlock expenses first, then open the link again'); return; }
+    document.body.className = 'spend';
+    const list = decodeImport(payload);
+    const tot = sumBy(list);
+    app.innerHTML = '<header class="day-head"><a class="icon-btn" href="#/" aria-label="Back to overview">' + ICON.back + '</a>' +
+      '<div class="day-title"><h1>Add costs</h1><div class="muted small">From a shared link</div></div><span class="icon-btn" style="visibility:hidden"></span></header>' +
+      '<section class="card"><div class="card-title">' + (list.length ? list.length + ' costs to add' : 'Nothing to add') + '</div>' +
+        list.map((x) => { const lb = label(x.k.split('|')[0]); const had = exp.items[x.k]; return '<div class="top-row"><i style="background:' + catOf(x.cat).color + '"></i><span class="top-text">' + esc(x.t || 'Cost') + '<small>' + esc(lb.wd + ' ' + lb.date + ' ' + lb.mon + ' · ' + catOf(x.cat).label + (had ? ' · replaces ' + money(had.amt, had.cur) : '')) + '</small></span><b>' + esc(money(x.amt, x.cur)) + '</b></div>'; }).join('') +
+        (list.length ? '<div class="top-row"><span class="top-text"><b>Total</b></span><b>' + esc(curList(tot.byCur)) + '</b></div>' : '') +
+      '</section>' +
+      (list.length ? '<button class="btn apricot wide" data-action="import-confirm">Add to expenses</button>' : '') +
+      '<a class="btn ghost wide" href="#/spend">Cancel</a>';
+    app.querySelector('[data-action="import-confirm"]') && (app.querySelector('[data-action="import-confirm"]').onclick = () => {
+      changeExpenses((e) => { list.forEach((x) => { e.items[x.k] = { amt: x.amt, cur: x.cur, cat: x.cat || 'other' }; }); }, 'Update expenses');
+      toast('Added ' + list.length + ' costs');
+      location.hash = '#/spend';
+    });
+  }
+
   // ---- the Spend summary page ----
   function renderSpend(enter) {
     document.body.className = 'spend';
@@ -528,6 +559,8 @@
     const m = location.hash.match(/^#\/day\/(\d{4}-\d{2}-\d{2})$/);
     if (m && tripDays().includes(m[1])) return { view: 'day', key: m[1] };
     if (location.hash === '#/spend') return { view: 'spend' };
+    const im = location.hash.match(/^#\/import\/([A-Za-z0-9_-]+)$/);
+    if (im) return { view: 'import', payload: im[1] };
     return { view: 'overview' };
   }
 
@@ -553,7 +586,7 @@
     const enter = !!(opts && opts.enter) && !reducedMotion();
     const r = route();
     app.classList.toggle('enter', enter);
-    if (r.view === 'day') renderDay(r.key, enter); else if (r.view === 'spend') renderSpend(enter); else renderOverview(enter);
+    if (r.view === 'day') renderDay(r.key, enter); else if (r.view === 'spend') renderSpend(enter); else if (r.view === 'import') renderImport(r.payload); else renderOverview(enter);
     ui.justAdded = null;
     ui.starPop = false;
     updateAlert();
