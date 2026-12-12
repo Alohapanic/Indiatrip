@@ -276,6 +276,7 @@
     { key: 'activities', label: 'Tickets & activities', color: '#5B3A8E' },
     { key: 'shopping', label: 'Shopping', color: '#A93F63' },
     { key: 'gifts', label: 'Gifts', color: '#C9733F' },
+    { key: 'sweets', label: 'Sweets', color: '#E07B91' },
     { key: 'other', label: 'Other', color: '#8C7A8A' }
   ];
   const catOf = (k) => CATS.find((c) => c.key === k) || CATS[CATS.length - 1];
@@ -454,6 +455,7 @@
     const t = String(text || '').toLowerCase();
     if (/flight|transfer|taxi|cab|uber|tuk|train|bus|drive|van|airport|ferry|petrol|fuel/.test(t)) return 'transport';
     if (/hotel|stay|check-in|check in|room|homestay|resort/.test(t)) return 'stay';
+    if (/sweet|halwa|laddu|ladoo|mithai|jalebi|payasam|chocolate|cake|barfi|burfi|peda|kaju|toffee|candy|bakery/.test(t)) return 'sweets';
     if (/breakfast|lunch|dinner|tea|coffee|food|snack|restaurant|crab|seafood|meal|drinks?/.test(t)) return 'food';
     if (/ticket|temple|museum|fort|whale|boat|safari|tour|show|entry|park|garden|falls|lake/.test(t)) return 'activities';
     if (/shop|market|bazaar|buy|souvenir/.test(t)) return 'shopping';
