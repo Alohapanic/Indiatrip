@@ -262,6 +262,26 @@
         }
       ],
       "evening": []
+    },
+    "2026-12-25": {
+      "morning": [
+        {
+          "id": "1qaof0u",
+          "text": "Aunti Ammas Birthday",
+          "where": "chullikkal"
+        }
+      ],
+      "afternoon": [],
+      "evening": [
+        {
+          "id": "v1ahjnp",
+          "text": "Dinner in the sea"
+        },
+        {
+          "id": "7yda7ch",
+          "text": "Boating"
+        }
+      ]
     }
   }
 }
