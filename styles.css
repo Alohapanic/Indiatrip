@@ -606,3 +606,16 @@ select { width: 100%; min-height: 46px; padding: 8px 12px; border-radius: 14px; 
 .splash-flower { transform-box: view-box; transform-origin: 50px 50px; animation: spin 6s linear infinite; }
 .splash-sun { animation: breathe 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .splash svg, .splash svg * { stroke: none; }
+
+/* ---------- day header: large left-aligned title (option 2) ---------- */
+.day-head2 { display: flex; flex-direction: column; gap: 6px; padding: 0 2px; }
+.day-bar-top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.day-nav-pill { display: inline-flex; align-items: stretch; border-radius: 999px; border: 1px solid var(--line); background: var(--card); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); overflow: hidden; }
+.day-nav-pill a, .day-nav-pill .off { width: 52px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--fg); transition: background-color 0.2s; }
+.day-nav-pill a:active { background: rgba(59, 31, 58, 0.06); }
+.day-nav-pill .off { opacity: 0.3; }
+.day-nav-pill svg { width: 18px; height: 18px; }
+.day-nav-pill i { width: 1px; background: var(--line); }
+.day-big { font-family: var(--display); font-weight: 400; font-size: 54px; line-height: 0.92; letter-spacing: 0.02em; text-transform: uppercase; margin: 0; }
+.day-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; font-size: 13px; color: var(--muted); min-height: 30px; }
+.day-meta .spend-chip { margin-top: 0; min-height: 30px; padding: 0 11px; }

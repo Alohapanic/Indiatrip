@@ -994,16 +994,19 @@
     }
 
     app.innerHTML =
-      '<header class="day-head anim" style="--i:0">' +
-        '<a class="icon-btn" href="#/" aria-label="Back to overview">' + ICON.back + '</a>' +
-        '<div class="day-title"><h1 style="view-transition-name:daytitle">' + esc(lb.wd + ' ' + lb.date + ' ' + lb.mon) + '</h1>' +
-          '<div class="muted small">Day ' + (i + 1) + ' of ' + days.length + (isToday ? ' · Today' : '') + (d.place ? ' · ' + esc(d.place) : '') + '</div></div>' +
-        '<div class="nav">' +
-          (i > 0 ? '<a class="icon-btn" href="#/day/' + days[i - 1] + '" data-dir="prev" aria-label="Previous day">' + ICON.prev + '</a>' : '<span class="icon-btn disabled" aria-hidden="true">' + ICON.prev + '</span>') +
-          (i < days.length - 1 ? '<a class="icon-btn" href="#/day/' + days[i + 1] + '" data-dir="next" aria-label="Next day">' + ICON.next + '</a>' : '<span class="icon-btn disabled" aria-hidden="true">' + ICON.next + '</span>') +
+      '<header class="day-head2 anim" style="--i:0">' +
+        '<div class="day-bar-top">' +
+          '<a class="icon-btn" href="#/" aria-label="Back to overview">' + ICON.back + '</a>' +
+          '<span class="grow"></span>' +
+          '<div class="day-nav-pill">' +
+            (i > 0 ? '<a href="#/day/' + days[i - 1] + '" data-dir="prev" aria-label="Previous day">' + ICON.prev + '</a>' : '<span class="off" aria-hidden="true">' + ICON.prev + '</span>') +
+            '<i aria-hidden="true"></i>' +
+            (i < days.length - 1 ? '<a href="#/day/' + days[i + 1] + '" data-dir="next" aria-label="Next day">' + ICON.next + '</a>' : '<span class="off" aria-hidden="true">' + ICON.next + '</span>') +
+          '</div>' +
         '</div>' +
+        '<h1 class="day-big" style="view-transition-name:daytitle">' + esc(lb.wd + ' ' + lb.date + ' ' + lb.mon) + '</h1>' +
+        '<div class="day-meta"><span>Day ' + (i + 1) + ' of ' + days.length + (isToday ? ' · Today' : '') + (d.place ? ' · ' + esc(d.place) : '') + '</span>' + spendChip(key) + '</div>' +
       '</header>' +
-      (spendChip(key) ? '<div class="spend-row anim" style="--i:0">' + spendChip(key) + '</div>' : '') +
       panel +
       '<div class="tiles anim" style="--i:2">' + weatherTile + routeTile + '</div>' +
       notesHtml + slotsHtml + place + extrasHtml + '<div class="add-row">' + addExtraBtn + addNoteBtn + '</div>' + tomorrow +
