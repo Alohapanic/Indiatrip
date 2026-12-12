@@ -393,6 +393,16 @@
       ],
       "evening": [],
       "place": "Kochi"
+    },
+    "2027-01-01": {
+      "morning": [],
+      "afternoon": [
+        {
+          "id": "rj1jocm",
+          "text": "Shaji maman retirement"
+        }
+      ],
+      "evening": []
     }
   }
 }
