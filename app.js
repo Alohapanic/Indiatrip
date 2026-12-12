@@ -28,6 +28,7 @@
     bed: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="2"/></svg>',
     plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
     gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    alert: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg>',
     lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
     info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
     edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>'
@@ -171,7 +172,7 @@
   async function loadData() {
     if (hasGitHub()) {
       try { const r = await ghGet(); syncState = 'saved'; return r.data; }
-      catch (e) { toast(e.message + ', showing the published copy'); syncState = 'error'; }
+      catch (e) { lastError = e.status === 401 ? 'GitHub token rejected' : 'Couldn’t reach GitHub'; syncState = 'error'; }
     }
     let local = null;
     try { local = JSON.parse(localStorage.getItem(LOCAL_KEY)); } catch (e) { local = null; }
@@ -192,6 +193,7 @@
       updateSync();
       return;
     }
+    const push = () => {
     syncState = 'saving';
     updateSync();
     saveQueue = saveQueue.then(async () => {
@@ -204,17 +206,53 @@
           data = latest.data;
           syncState = 'saved';
           if (vaultChanged) await openVault();
-          if (idle()) render(); else updateSync();
+          savedOk();
           return;
         } catch (e) {
           if ((e.status === 409 || e.status === 422) && attempt < 2) continue;
-          syncState = 'error';
-          updateSync();
-          toast(e.message + '. Your change is shown but not saved.');
+          saveFailed(push, e);
           return;
         }
       }
     });
+    };
+    push();
+  }
+
+  // ---------- failed saves: shown as a pulsing alert, retried on tap ----------
+  let failed = [];
+  let lastError = '';
+  function savedOk() {
+    if (failed.length) { const again = failed; failed = []; again.forEach((p) => p()); return; }
+    syncState = 'saved';
+    if (idle()) render(); else updateSync();
+  }
+  function saveFailed(push, e) {
+    if (failed.indexOf(push) < 0) failed.push(push);
+    lastError = e && e.status === 401 ? 'GitHub token rejected' : e && e.status ? 'GitHub error ' + e.status : 'No connection';
+    syncState = 'error';
+    updateSync();
+  }
+  // Retry by itself: every 20 seconds while something is unsaved, and when the phone reconnects.
+  setInterval(() => { if (failed.length && navigator.onLine !== false) retrySaves(); }, 20000);
+  window.addEventListener('online', () => { if (failed.length) retrySaves(); });
+  function retrySaves() {
+    if (!failed.length) { location.reload(); return; }
+    const again = failed; failed = [];
+    again.forEach((p) => p());
+  }
+  function updateAlert() {
+    let el = document.getElementById('save-alert');
+    if (!el) {
+      el = document.createElement('button');
+      el.id = 'save-alert';
+      el.type = 'button';
+      el.addEventListener('click', retrySaves);
+      document.body.appendChild(el);
+    }
+    const show = syncState === 'error';
+    el.hidden = !show;
+    if (show) { el.innerHTML = ICON.alert + '<span>Not saved</span>'; el.title = lastError; el.setAttribute('aria-label', 'Not saved: ' + lastError + '. Retrying automatically.'); }
   }
 
   // ---------- expenses (encrypted with a family passphrase) ----------
@@ -295,6 +333,7 @@
       });
       return;
     }
+    const push = () => {
     syncState = 'saving';
     updateSync();
     saveQueue = saveQueue.then(async () => {
@@ -303,17 +342,18 @@
           const latest = await ghGet();
           const cur = await persist(latest.data);
           await ghPut(latest.data, latest.sha, message);
-          data = latest.data; exp = cur; syncState = 'saved';
-          if (idle()) render(); else updateSync();
+          data = latest.data; exp = cur;
+          savedOk();
           return;
         } catch (e) {
           if ((e.status === 409 || e.status === 422) && attempt < 2) continue;
-          syncState = 'error'; updateSync();
-          toast((e.message || 'Save failed') + '. The expense is shown but not saved.');
+          saveFailed(push, e);
           return;
         }
       }
     });
+    };
+    push();
   }
   function idle() { return !ui.adding && !ui.editing && !ui.editPlace && !ui.addingNote && !ui.addingExtra; }
 
@@ -494,7 +534,7 @@
   function syncBadge() {
     const map = {
       saving: ['Saving…', 'saving'],
-      saved: ['Saved to GitHub', 'ok'],
+      saved: ['Saved', 'ok'],
       error: ['Not saved', 'bad'],
       local: ['This device only', 'local'],
       '': ['Not connected', 'local']
@@ -504,6 +544,7 @@
   }
   function updateSync() {
     document.querySelectorAll('.sync').forEach((el) => { el.outerHTML = syncBadge(); });
+    updateAlert();
   }
 
   function render(opts) {
@@ -514,6 +555,7 @@
     if (r.view === 'day') renderDay(r.key, enter); else if (r.view === 'spend') renderSpend(enter); else renderOverview(enter);
     ui.justAdded = null;
     ui.starPop = false;
+    updateAlert();
   }
 
   function renderOverview(enter) {
@@ -1141,14 +1183,14 @@
       if (!text || !cost) { toast('Add what it was and the amount'); return; }
       const x = Object.assign({ id: uid(), text }, cost);
       ui.addingExtra = false;
-      changeExpenses((e) => { (e.extras[key] = e.extras[key] || []).push(Object.assign({}, x)); }, 'Update expenses');
+      changeExpenses((e) => { const l = (e.extras[key] = e.extras[key] || []); if (!l.some((y) => y.id === x.id)) l.push(Object.assign({}, x)); }, 'Update expenses');
       return;
     }
     if (kind === 'note') {
       if (!text) return;
       const note = { id: uid(), text };
       ui.addingNote = false;
-      change((dd) => { const dday = ensureDay(dd, key); (dday.notes = dday.notes || []).push(Object.assign({}, note)); }, 'Add note on ' + key);
+      change((dd) => { const dday = ensureDay(dd, key); dday.notes = dday.notes || []; if (!dday.notes.some((n) => n.id === note.id)) dday.notes.push(Object.assign({}, note)); }, 'Add note on ' + key);
       return;
     }
     if (kind === 'add') {
@@ -1160,7 +1202,7 @@
       if (where && whereGeo) item.geo = whereGeo;
       ui.adding = slot; // keep the form open for quick entry of several items
       ui.justAdded = item.id;
-      change((dd) => { ensureDay(dd, key)[slot].push(Object.assign({}, item)); }, 'Add "' + text + '" on ' + key);
+      change((dd) => { const list = ensureDay(dd, key)[slot]; if (!list.some((x) => x && x.id === item.id)) list.push(Object.assign({}, item)); }, 'Add "' + text + '" on ' + key);
       const addCost = expState === 'open' ? readCost(fd) : null;
       if (addCost) changeExpenses((e) => { e.items[key + '|' + item.id] = Object.assign({}, addCost); }, 'Update expenses');
     } else if (kind === 'edit') {
