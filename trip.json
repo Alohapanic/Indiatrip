@@ -372,6 +372,16 @@
           "id": "jos26ev",
           "text": "At Joseph's place",
           "where": "Kodungallur"
+        },
+        {
+          "id": "injpote",
+          "text": "At Vallyamma's house",
+          "where": "Pallippuram",
+          "geo": {
+            "lat": 10.17464,
+            "lon": 76.17453,
+            "label": "Pallippuram, Munambam, Kochi, Kerala, India"
+          }
         }
       ],
       "place": "Pallippuram",
