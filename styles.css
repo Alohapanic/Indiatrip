@@ -595,3 +595,6 @@ select { width: 100%; min-height: 46px; padding: 8px 12px; border-radius: 14px; 
 .tl-item, .tl-item:last-child { border-bottom: 0; padding-bottom: 4px; }
 .day-bar.pre span { background: var(--apricot); }
 .day-bar.pre { margin-right: 6px; }
+/* two-tap delete */
+.confirming { background: #B0233F !important; color: #fff !important; border-color: #B0233F !important; border-radius: 999px; width: auto !important; padding: 0 12px !important; font-size: 12px !important; font-weight: 800; white-space: nowrap; animation: heartbeat-soft 1.2s ease-in-out infinite; }
+.note-x.confirming { height: 32px; margin: -6px -6px -6px 0; }

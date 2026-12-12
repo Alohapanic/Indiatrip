@@ -579,7 +579,7 @@
     const preForm = '<form class="item-form" data-form="extra" data-day="pre"><input name="text" placeholder="What did you buy? e.g. Gifts at Toymate" aria-label="Purchase" required autocomplete="off">' + costFields('pre', null, '') +
       '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="extra-cancel">Cancel</button><button class="primary apricot">Add</button></div></form>';
     const preCard = '<section class="card extras anim" style="--i:2" aria-label="Before the trip"><div class="card-title">Before the trip</div>' +
-      pre.map((x) => '<div class="extra-row"><i style="background:' + catOf(x.cat).color + '"></i><span>' + esc(x.text) + '</span><b>' + esc(money(x.amt, x.cur)) + '</b><button class="note-x" data-action="extra-delete" data-day="pre" data-id="' + esc(x.id) + '" aria-label="Remove purchase">×</button></div>').join('') +
+      pre.map((x) => '<div class="extra-row"><i style="background:' + catOf(x.cat).color + '"></i><span>' + esc(x.text) + '</span><b>' + esc(money(x.amt, x.cur)) + '</b><button class="note-x" data-confirm="Delete?" data-action="extra-delete" data-day="pre" data-id="' + esc(x.id) + '" aria-label="Remove purchase">×</button></div>').join('') +
       (ui.addingExtra ? preForm : '<button class="add" data-action="extra-add">' + ICON.plus + '<span>Add a pre-trip purchase</span></button>') + '</section>';
     const tot = sumBy(all);
     const cats = CATS.map((c) => {
@@ -928,7 +928,7 @@
             '<div class="row-tw"><input name="time" type="time" value="' + esc(t) + '" aria-label="Time (optional)">' +
             '<span class="geo-wrap"><input name="where" data-geo-search value="' + esc(it.where || '') + '" data-geo="' + esc(it.geo ? JSON.stringify(it.geo) : '') + '" data-geo-name="' + esc(it.geo ? it.where : '') + '" placeholder="Where? (optional)" aria-label="Where" autocomplete="off"></span></div>' +
             costFields(key, exp && exp.items[key + '|' + id], it.text) +
-            '<div class="actions"><button type="button" class="danger" data-action="item-delete" data-slot="' + s.key + '" data-id="' + esc(id) + '">Delete</button><span class="grow"></span>' +
+            '<div class="actions"><button type="button" class="danger" data-confirm="Delete?" data-action="item-delete" data-slot="' + s.key + '" data-id="' + esc(id) + '">Delete</button><span class="grow"></span>' +
             '<button type="button" class="ghost" data-action="item-cancel">Cancel</button><button class="primary">Save</button></div></form></li>';
         }
         const c = exp && exp.items[key + '|' + id];
@@ -969,7 +969,7 @@
       '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="note-cancel">Cancel</button><button class="primary">Add note</button></div></form>';
     const notesHtml = (notes.length || ui.addingNote)
       ? '<section class="notes anim" style="--i:3" aria-label="Info notes">' +
-        notes.map((n) => '<div class="note">' + ICON.info + '<span>' + esc(n.text) + '</span><button class="note-x" data-action="note-delete" data-id="' + esc(n.id) + '" aria-label="Remove note">×</button></div>').join('') +
+        notes.map((n) => '<div class="note">' + ICON.info + '<span>' + esc(n.text) + '</span><button class="note-x" data-confirm="Delete?" data-action="note-delete" data-id="' + esc(n.id) + '" aria-label="Remove note">×</button></div>').join('') +
         (ui.addingNote ? noteForm : '') + '</section>'
       : '';
     const addNoteBtn = ui.addingNote ? '' : '<button class="add-note" data-action="note-add">' + ICON.info + '<span>Add an info note</span></button>';
@@ -979,7 +979,7 @@
       '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="extra-cancel">Cancel</button><button class="primary apricot">Add</button></div></form>';
     const extrasHtml = expState === 'open' && (extras.length || ui.addingExtra)
       ? '<section class="card extras anim" style="--i:7" aria-label="Other spends"><div class="card-title">Other spends</div>' +
-        extras.map((x) => '<div class="extra-row"><i style="background:' + catOf(x.cat).color + '"></i><span>' + esc(x.text) + '</span><b>' + esc(money(x.amt, x.cur)) + '</b><button class="note-x" data-action="extra-delete" data-id="' + esc(x.id) + '" aria-label="Remove expense">×</button></div>').join('') +
+        extras.map((x) => '<div class="extra-row"><i style="background:' + catOf(x.cat).color + '"></i><span>' + esc(x.text) + '</span><b>' + esc(money(x.amt, x.cur)) + '</b><button class="note-x" data-confirm="Delete?" data-action="extra-delete" data-id="' + esc(x.id) + '" aria-label="Remove expense">×</button></div>').join('') +
         (ui.addingExtra ? extraForm : '') + '</section>'
       : '';
     const addExtraBtn = expState === 'open' && !ui.addingExtra ? '<button class="add-note" data-action="extra-add">' + ICON.plus + '<span>Add an expense</span></button>' : '';
@@ -1199,6 +1199,19 @@
   app.addEventListener('contextmenu', (e) => { if (e.target.closest('.tl-item')) e.preventDefault(); });
 
   // ---------- events ----------
+  // Two-tap delete: the first tap turns the button into "Delete?", a second tap within 3 s confirms.
+  function armConfirm(btn) {
+    btn.dataset.orig = btn.innerHTML;
+    btn.classList.add('confirming');
+    btn.textContent = btn.dataset.confirm;
+    btn.setAttribute('aria-label', 'Tap again to delete');
+    clearTimeout(btn._t);
+    btn._t = setTimeout(() => { if (btn.isConnected) { btn.classList.remove('confirming'); btn.innerHTML = btn.dataset.orig; btn.setAttribute('aria-label', 'Delete'); } }, 3000);
+  }
+  app.addEventListener('click', (e) => {
+    const guard = e.target.closest('[data-confirm]');
+    if (guard && !guard.classList.contains('confirming')) { e.preventDefault(); e.stopImmediatePropagation(); armConfirm(guard); }
+  }, true);
   app.addEventListener('click', (e) => {
     // Remember which day cell was tapped so its date morphs into the day title.
     const link = e.target.closest('a[data-key]');
