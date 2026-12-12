@@ -327,14 +327,45 @@
     if (enter) countUp();
   }
 
-  function arcPoint(h) {
-    const t = (Math.min(23, Math.max(6, h)) - 6) / 17;
-    const a = Math.PI * (1 - t);
-    return [170 + 150 * Math.cos(a), 175 - 150 * Math.sin(a)];
+  // ---------- day view helpers: times, flights, places ----------
+  // An item's time: its own `time`, else the first hh:mm written in its text.
+  function itemTime(it) {
+    if (it.time) return it.time;
+    const m = String(it.text || '').match(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/);
+    return m ? m[1].padStart(2, '0') + ':' + m[2] : '';
   }
-  function arcPath(h1, h2) {
-    const p = arcPoint(h1), q = arcPoint(h2);
-    return 'M ' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ' A 150 150 0 0 1 ' + q[0].toFixed(1) + ' ' + q[1].toFixed(1);
+  function toMin(t) { const [h, m] = t.split(':').map(Number); return h * 60 + m; }
+  function fmtIn(mins) {
+    if (mins <= 0) return 'now';
+    const h = Math.floor(mins / 60), m = Math.round(mins % 60);
+    return 'in ' + (h ? h + ' h ' : '') + (m || !h ? m + ' min' : '').trim();
+  }
+  const IATA = { kochi: 'COK', cochin: 'COK', colombo: 'CMB', melbourne: 'MEL', chennai: 'MAA', bengaluru: 'BLR', bangalore: 'BLR', delhi: 'DEL', mumbai: 'BOM', singapore: 'SIN', dubai: 'DXB', 'kuala lumpur': 'KUL', trivandrum: 'TRV', thiruvananthapuram: 'TRV' };
+  function airport(name) { const n = name.trim().toLowerCase(); return IATA[n] || n.slice(0, 3).toUpperCase(); }
+  // Recognise flight items such as "Flight UL 168 (…, PNR FQHCLH, …) – dep Kochi T3 16:15 → arr Colombo 17:25".
+  function parseFlight(it) {
+    const text = String(it.text || '');
+    if (!/flight/i.test(text)) return null;
+    const no = text.match(/\b([A-Z]{2}|[A-Z]\d|\d[A-Z])\s?(\d{2,4})\b/);
+    if (!no) return null;
+    const pnr = (text.match(/PNR\s+([A-Z0-9]{5,8})/) || [])[1] || '';
+    const leg = text.match(/dep\s+([A-Za-z .]+?)(?:\s+(T\d))?\s+(\d{1,2}:\d{2})\s*→\s*(?:arr\s+)?([A-Za-z .]+?)(?:\s+(T\d))?\s+(\d{1,2}:\d{2})/);
+    const airline = (text.match(/\((SriLankan|[A-Z][a-z]+(?: [A-Z][a-z]+)?)[,)]/) || [])[1] || '';
+    const bags = (text.match(/(\d+)\s?kg/) || [])[1] || '';
+    return {
+      no: no[1] + ' ' + no[2], pnr, airline, bags,
+      from: leg ? airport(leg[1]) : '', fromTerm: leg ? (leg[2] || '') : '', dep: leg ? leg[3] : itemTime(it),
+      to: leg ? airport(leg[4]) : '', toName: leg ? leg[4].trim() : '', toTerm: leg ? (leg[5] || '') : '', arr: leg ? leg[6] : ''
+    };
+  }
+  function geoUrl(geo, text) { return geo ? 'https://www.google.com/maps/search/?api=1&query=' + geo.lat + ',' + geo.lon : mapsUrl(text); }
+  function dirUrl(stops) {
+    const enc = (s) => (s.geo ? s.geo.lat + ',' + s.geo.lon : s.text);
+    const dest = stops[stops.length - 1];
+    let u = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(enc(dest));
+    const way = stops.slice(0, -1).slice(0, 9).map(enc);
+    if (way.length) u += '&waypoints=' + encodeURIComponent(way.join('|'));
+    return u;
   }
 
   function renderDay(key, enter) {
@@ -342,65 +373,105 @@
     const days = tripDays();
     const i = days.indexOf(key);
     const lb = label(key);
+    const raw = (data.days && data.days[key]) || {};
     const d = day(key);
     const now = nowInTrip();
     const isToday = key === now.date;
     const isPast = key < now.date;
     const cur = isToday ? slotIndexForHour(now.hour) : -1;
-    const theme = isToday ? SLOTS[cur].key : 'neutral';
-    document.body.className = 'day t-' + theme;
+    document.body.className = 'day';
     const cmap = cityColors();
     const cityColor = colorFor(d.place, cmap);
 
-    // ---- sky arch with the sun dial ----
-    const hh = String(Math.floor(now.hour)).padStart(2, '0') + ':' + String(Math.floor((now.hour % 1) * 60)).padStart(2, '0');
-    let svg = '<svg class="arc" viewBox="0 0 340 200" role="img" aria-label="' + (isToday ? 'Current time ' + hh + ', ' + SLOTS[cur].label : 'Morning, afternoon and evening') + '">' +
-      '<defs><mask id="moonmask"><circle r="15" fill="#fff"/><circle cx="7" cy="-5" r="13" fill="#000"/></mask></defs>';
-    if (cur === 2) {
-      [[60, 40], [120, 22], [250, 30], [300, 70], [40, 95], [205, 52], [95, 58]].forEach((s, k) => {
-        svg += '<circle class="star" cx="' + s[0] + '" cy="' + s[1] + '" r="' + (k % 3 === 0 ? 1.6 : 1.1) + '" style="--k:' + k + '"/>';
-      });
-    }
-    SLOTS.forEach((s, k) => {
-      const mid = arcPoint((s.from + s.to) / 2);
-      const lx = 170 + (mid[0] - 170) * 0.7, ly = 175 - (175 - mid[1]) * 0.7 + 4;
-      const cls = 'arc-seg seg-' + s.key + (cur === k ? ' current' : '') + (cur >= 0 && cur !== k ? ' dim' : '');
-      svg += '<path pathLength="1" d="' + arcPath(s.from + 0.25, s.to - 0.25) + '" class="' + cls + '" style="--k:' + k + '"/>' +
-        '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" class="arc-label">' + s.label + '</text>';
-    });
-    svg += '<line x1="10" y1="175" x2="330" y2="175" class="arc-horizon"/>' +
-      '<text x="20" y="194" class="arc-time">6:00</text><text x="320" y="194" class="arc-time">23:00</text>';
+    // Every item of the day, in slot order, with its time.
+    const all = [];
+    SLOTS.forEach((s, k) => d[s.key].forEach((it0) => {
+      const it = itemObj(it0);
+      const t = itemTime(it);
+      all.push(Object.assign({}, it, { slot: k, t, min: t ? toMin(t) : null, flight: parseFlight(it) }));
+    }));
+    const nowMin = now.hour * 60;
+
+    // ---- the Up next panel ----
+    let head = '', chip = '', title = '', sub = '', subGeo = null, flight = null, later = '';
     if (isToday) {
-      const p = arcPoint(now.hour);
-      svg += '<text x="170" y="194" class="arc-time strong">Now ' + hh + '</text>' +
-        '<g class="sun" data-hour="' + now.hour.toFixed(3) + '" transform="translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ')">' +
-        (cur === 2
-          ? '<circle class="moon-glow" r="24"/><circle class="moon" r="15" mask="url(#moonmask)"/>'
-          : '<circle class="sun-glow" r="26"/><circle class="sun-core" r="14"/>') +
-        '</g>';
+      const nextTimed = all.filter((x) => x.min != null && x.min >= nowMin).sort((a, b) => a.min - b.min)[0];
+      const curItems = all.filter((x) => x.slot === cur && x.min == null);
+      if (nextTimed) {
+        head = 'Up next'; chip = fmtIn(nextTimed.min - nowMin); title = nextTimed.flight ? nextTimed.t + ' · Flight ' + nextTimed.flight.no : (nextTimed.text.indexOf(nextTimed.t) >= 0 ? nextTimed.text : nextTimed.t + ' · ' + nextTimed.text);
+        sub = nextTimed.where || ''; subGeo = nextTimed.geo || null;
+        flight = nextTimed.flight ? nextTimed : null;
+      } else if (curItems.length) {
+        head = 'Right now · ' + SLOTS[cur].label; chip = String(Math.floor(now.hour)).padStart(2, '0') + ':' + String(Math.floor((now.hour % 1) * 60)).padStart(2, '0');
+        title = curItems[0].text; sub = curItems[0].where || ''; subGeo = curItems[0].geo || null;
+      } else {
+        const rest = all.filter((x) => x.slot > cur);
+        head = rest.length ? 'Up next · ' + SLOTS[rest[0].slot].label : 'Nothing else today';
+        title = rest.length ? rest[0].text : 'Free time'; sub = rest.length ? rest[0].where || '' : ''; subGeo = rest.length ? rest[0].geo || null : null;
+      }
+      if (!flight) flight = all.find((x) => x.flight && (x.min == null || x.min >= nowMin)) || null;
+      const after = nextTimed ? nextTimed.slot : cur;
+      const laterSlots = SLOTS.map((s, k) => ({ s, k, items: all.filter((x) => x.slot === k) })).filter((g) => g.k > after && g.items.length);
+      if (laterSlots.length) later = '<div class="panel-later"><span class="eyebrow-s">Later · ' + laterSlots[0].s.label + '</span><span>' + esc(laterSlots[0].items.map((x) => x.text).slice(0, 2).join(' · ') + (laterSlots[0].items.length > 2 ? ' +' + (laterSlots[0].items.length - 2) : '')) + '</span></div>';
     } else {
-      svg += '<text x="170" y="194" class="arc-time strong">' + (isPast ? 'Past day' : (now.date < days[0] && i === 0 ? 'First day' : 'Upcoming')) + '</text>';
+      const first = all.filter((x) => x.min != null).sort((a, b) => a.min - b.min)[0] || all[0];
+      const n = diffDays(now.date, key);
+      head = isPast ? 'This day' : 'First up'; chip = isPast ? 'Past day' : (n === 1 ? 'Tomorrow' : 'in ' + n + ' days');
+      if (first) { title = (first.t ? first.t + ' · ' : '') + (first.flight ? 'Flight ' + first.flight.no : first.text); sub = first.where || ''; subGeo = first.geo || null; flight = first.flight ? first : null; }
+      else title = 'Nothing planned yet';
+      if (!flight) flight = all.find((x) => x.flight) || null;
+      const counts = SLOTS.map((s, k) => all.filter((x) => x.slot === k).length);
+      later = '<div class="panel-later"><span class="eyebrow-s">The day</span><span>' + SLOTS.map((s, k) => s.label + ' ' + (counts[k] || '–')).join(' · ') + '</span></div>';
     }
-    svg += '</svg>';
+    let pass = '';
+    if (flight) {
+      const f = flight.flight;
+      const same = title.indexOf(f.no) >= 0;
+      pass = '<div class="pass">' +
+        '<div class="pass-top"><span class="eyebrow-s">' + (same ? 'Boarding pass' : 'Then · ' + esc(f.dep)) + '</span><span class="pass-airline">' + esc([f.airline, 'Economy'].filter(Boolean).join(' · ')) + '</span></div>' +
+        (f.from ? '<div class="pass-route"><div><b>' + esc(f.from) + '</b><span>' + esc(f.dep + (f.fromTerm ? ' · Terminal ' + f.fromTerm.slice(1) : '')) + '</span></div>' +
+          '<svg viewBox="0 0 40 20" aria-hidden="true"><path d="M2 10h34M30 4l6 6-6 6"/></svg>' +
+          '<div class="r"><b>' + esc(f.to) + '</b><span>' + esc(f.arr + ' · ' + (f.toTerm ? 'Terminal ' + f.toTerm.slice(1) : f.toName)) + '</span></div></div>' : '') +
+        '<div class="pass-foot"><b>' + esc(f.no) + '</b>' + (f.pnr ? '<span>PNR <b>' + esc(f.pnr) + '</b></span>' : '') + (f.bags ? '<span>' + esc(f.bags) + ' kg</span>' : '') +
+          '<span class="grow"></span>' + (f.pnr ? '<button type="button" class="copy" data-action="copy" data-copy="' + esc(f.pnr) + '">Copy PNR</button>' : '') + '</div>' +
+        '</div>';
+    }
+    const panel = '<section class="panel anim" style="--i:1">' +
+      '<div class="panel-main">' +
+        '<div class="panel-head"><span class="eyebrow-s">' + esc(head) + '</span>' + (chip ? '<span class="panel-chip">' + esc(chip) + '</span>' : '') + '</div>' +
+        '<div class="panel-title">' + esc(title) + '</div>' +
+        (sub ? '<div class="panel-sub"><span>' + esc(sub) + '</span><a class="btn apricot small-btn" href="' + (subGeo ? 'https://www.google.com/maps/dir/?api=1&destination=' + subGeo.lat + ',' + subGeo.lon : 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(sub)) + '" target="_blank" rel="noopener">Directions</a></div>' : '') +
+        later +
+      '</div>' + pass + '</section>';
+
+    // ---- weather + route tiles ----
+    const stops = [];
+    all.filter((x) => x.where).map((x) => ({ text: x.where, geo: x.geo || null }))
+      .concat(d.stay ? [{ text: d.stay + (d.place ? ', ' + d.place : ''), geo: raw.stayGeo || null }] : [])
+      .forEach((s) => { if (!stops.length || stops[stops.length - 1].text !== s.text) stops.push(s); });
+    const weatherTile = d.place
+      ? '<div class="tile weather" data-weather="' + key + '"><span class="eyebrow-s">Weather · ' + esc(d.place) + '</span><span class="tile-big">…</span><span class="tile-small">Loading forecast</span></div>'
+      : '<button class="tile empty" data-action="place-edit"><span class="eyebrow-s">Weather</span><span class="tile-big">Set a place</span><span class="tile-small">No place for this day yet</span></button>';
+    const routeTile = stops.length
+      ? '<a class="tile route" href="' + dirUrl(stops) + '" target="_blank" rel="noopener"><span class="eyebrow-s">Today\'s route</span><span class="tile-big">' + stops.length + (stops.length === 1 ? ' stop' : ' stops') + '</span><span class="tile-small link">Open in Maps →</span></a>'
+      : '<div class="tile"><span class="eyebrow-s">Today\'s route</span><span class="tile-big">No stops</span><span class="tile-small">Add a “where” to an item</span></div>';
 
     // ---- location card ----
     let place;
     if (ui.editPlace) {
-      const known = Object.values(cmap).map((c) => '<option value="' + esc(c.name) + '">').join('');
       place = '<form class="card place-card" data-form="place">' +
-        '<label>Place / city<input name="place" list="places" value="' + esc(d.place) + '" placeholder="e.g. Kochi" autocomplete="off"></label>' +
-        '<datalist id="places">' + known + '</datalist>' +
-        '<label>Staying at<input name="stay" value="' + esc(d.stay) + '" placeholder="Hotel, home or address" autocomplete="off"></label>' +
+        '<label>Place / city<span class="geo-wrap"><input name="place" data-geo-search value="' + esc(d.place) + '" data-geo="' + esc(raw.placeGeo ? JSON.stringify(raw.placeGeo) : '') + '" data-geo-name="' + esc(raw.placeGeo ? d.place : '') + '" placeholder="Search a town or area, e.g. Kodungallur" autocomplete="off"></span></label>' +
+        '<label>Staying at<span class="geo-wrap"><input name="stay" data-geo-search value="' + esc(d.stay) + '" data-geo="' + esc(raw.stayGeo ? JSON.stringify(raw.stayGeo) : '') + '" data-geo-name="' + esc(raw.stayGeo ? d.stay : '') + '" placeholder="Search a hotel or address" autocomplete="off"></span></label>' +
         '<label class="check"><input type="checkbox" name="forward"> Use the same place for the following empty days</label>' +
-        '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="place-cancel">Cancel</button><button class="primary">Save</button></div>' +
+        '<div class="actions"><span class="hint-s">Pick from the list to pin the exact spot on the map</span><span class="grow"></span><button type="button" class="ghost" data-action="place-cancel">Cancel</button><button class="primary">Save</button></div>' +
         '</form>';
     } else {
-      place = '<section class="card place-card anim" style="--i:1">' +
+      place = '<section class="card place-card anim" style="--i:3">' +
         '<div class="place-row"><span class="pin-dot" style="background:' + cityColor + '">' + ICON.pin + '</span>' +
-          (d.place ? '<a class="place-name" href="' + mapsUrl(d.place) + '" target="_blank" rel="noopener">' + esc(d.place) + '</a>' : '<span class="muted">No place yet</span>') +
+          (d.place ? '<a class="place-name" href="' + geoUrl(raw.placeGeo, d.place) + '" target="_blank" rel="noopener">' + esc(d.place) + '</a>' + (raw.placeGeo ? '' : '<span class="unpinned" title="Not pinned to an exact spot yet">not pinned</span>') : '<span class="muted">No place yet</span>') +
           '<span class="grow"></span><button class="icon-btn" data-action="place-edit" aria-label="Edit place and stay">' + ICON.edit + '</button></div>' +
         '<div class="place-row stay"><span class="icon">' + ICON.bed + '</span>' +
-          (d.stay ? '<a href="' + mapsUrl(d.stay + (d.place ? ', ' + d.place : '')) + '" target="_blank" rel="noopener">' + esc(d.stay) + '</a>' : '<span class="muted">Where are you staying?</span>') + '</div>' +
+          (d.stay ? '<span class="stay-name">' + esc(d.stay) + '</span><a class="nav-link" href="' + (raw.stayGeo ? 'https://www.google.com/maps/dir/?api=1&destination=' + raw.stayGeo.lat + ',' + raw.stayGeo.lon : 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(d.stay + (d.place ? ', ' + d.place : ''))) + '" target="_blank" rel="noopener">Navigate</a>' : '<span class="muted">Where are you staying?</span>') + '</div>' +
         '</section>';
     }
 
@@ -415,47 +486,185 @@
       }
       const list = items.map((it, j) => {
         const id = it.id || String(j);
+        const t = itemTime(it);
         if (ui.editing && ui.editing.slot === s.key && ui.editing.id === id) {
           return '<li><form class="item-form" data-form="edit" data-slot="' + s.key + '" data-id="' + esc(id) + '">' +
             '<input name="text" value="' + esc(it.text) + '" aria-label="What" required autocomplete="off">' +
-            '<input name="where" value="' + esc(it.where || '') + '" placeholder="Where? (optional)" aria-label="Where" autocomplete="off">' +
+            '<div class="row-tw"><input name="time" type="time" value="' + esc(t) + '" aria-label="Time (optional)">' +
+            '<span class="geo-wrap"><input name="where" data-geo-search value="' + esc(it.where || '') + '" data-geo="' + esc(it.geo ? JSON.stringify(it.geo) : '') + '" data-geo-name="' + esc(it.geo ? it.where : '') + '" placeholder="Where? (optional)" aria-label="Where" autocomplete="off"></span></div>' +
             '<div class="actions"><button type="button" class="danger" data-action="item-delete" data-slot="' + s.key + '" data-id="' + esc(id) + '">Delete</button><span class="grow"></span>' +
             '<button type="button" class="ghost" data-action="item-cancel">Cancel</button><button class="primary">Save</button></div></form></li>';
         }
-        return '<li class="item' + (ui.justAdded === id ? ' pop' : '') + '" data-id="' + esc(id) + '"><button class="item-text" data-action="item-edit" data-slot="' + s.key + '" data-id="' + esc(id) + '">' + esc(it.text) + '</button>' +
-          (it.where ? '<a class="where" href="' + mapsUrl(it.where + (d.place ? ', ' + d.place : '')) + '" target="_blank" rel="noopener">' + ICON.pin + '<span>' + esc(it.where) + '</span></a>' : '') + '</li>';
+        return '<li class="item' + (ui.justAdded === id ? ' pop' : '') + '" data-id="' + esc(id) + '">' +
+          '<span class="item-time">' + esc(t) + '</span>' +
+          '<div class="item-body"><button class="item-text" data-action="item-edit" data-slot="' + s.key + '" data-id="' + esc(id) + '">' + esc(it.text) + '</button>' +
+          (it.where ? '<a class="where" href="' + geoUrl(it.geo, it.where) + '" target="_blank" rel="noopener">' + ICON.pin + '<span>' + esc(it.where) + '</span></a>' : '') + '</div></li>';
       }).join('');
       const adding = ui.adding === s.key
         ? '<form class="item-form" data-form="add" data-slot="' + s.key + '">' +
           '<input name="text" placeholder="What are you doing?" aria-label="What" required autocomplete="off">' +
-          '<input name="where" placeholder="Where? (optional)" aria-label="Where" autocomplete="off">' +
+          '<div class="row-tw"><input name="time" type="time" aria-label="Time (optional)">' +
+          '<span class="geo-wrap"><input name="where" data-geo-search placeholder="Where? (optional)" aria-label="Where" autocomplete="off"></span></div>' +
           '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="add-cancel">Done</button><button class="primary apricot">Add</button></div></form>'
         : '<button class="add" data-action="add" data-slot="' + s.key + '">' + ICON.plus + '<span>' + (items.length ? 'Add' : 'Free · add something') + '</span></button>';
-      return '<section class="card slot anim slot-' + s.key + (k === cur ? ' current' : '') + (isToday && k < cur ? ' done' : '') + '" style="--i:' + (3 + k) + '">' +
+      return '<section class="card slot anim slot-' + s.key + (k === cur ? ' current' : '') + (isToday && k < cur ? ' done' : '') + '" style="--i:' + (4 + k) + '">' +
         '<div class="slot-head"><h2><i></i>' + s.label + '</h2><span class="muted small">' + s.range + '</span><span class="grow"></span>' + tag + '</div>' +
         (list ? '<ul>' + list + '</ul>' : '') + adding + '</section>';
     }).join('');
+
+    // ---- tomorrow ----
+    let tomorrow = '';
+    if (i < days.length - 1) {
+      const nk = days[i + 1], nd = day(nk), nl = label(nk);
+      const firsts = SLOTS.flatMap((s) => nd[s.key].map((x) => itemObj(x).text)).slice(0, 2);
+      tomorrow = '<a class="tomorrow anim" style="--i:8" href="#/day/' + nk + '" data-dir="next"><div><span class="eyebrow-s">' + (isToday ? 'Tomorrow' : 'Next day') + ' · ' + esc(nl.wd + ' ' + nl.date + ' ' + nl.mon) + '</span>' +
+        '<span class="tomorrow-text">' + esc([nd.place, firsts.join(', ')].filter(Boolean).join(' · ') || 'Nothing planned yet') + '</span></div>' + ICON.next + '</a>';
+    }
 
     app.innerHTML =
       '<header class="day-head anim" style="--i:0">' +
         '<a class="icon-btn" href="#/" aria-label="Back to overview">' + ICON.back + '</a>' +
         '<div class="day-title"><h1 style="view-transition-name:daytitle">' + esc(lb.wd + ' ' + lb.date + ' ' + lb.mon) + '</h1>' +
-          '<div class="muted small">Day ' + (i + 1) + ' of ' + days.length + (isToday ? ' · Today' : '') + '</div></div>' +
+          '<div class="muted small">Day ' + (i + 1) + ' of ' + days.length + (isToday ? ' · Today' : '') + (d.place ? ' · ' + esc(d.place) : '') + '</div></div>' +
         '<div class="nav">' +
           (i > 0 ? '<a class="icon-btn" href="#/day/' + days[i - 1] + '" data-dir="prev" aria-label="Previous day">' + ICON.prev + '</a>' : '<span class="icon-btn disabled" aria-hidden="true">' + ICON.prev + '</span>') +
           (i < days.length - 1 ? '<a class="icon-btn" href="#/day/' + days[i + 1] + '" data-dir="next" aria-label="Next day">' + ICON.next + '</a>' : '<span class="icon-btn disabled" aria-hidden="true">' + ICON.next + '</span>') +
         '</div>' +
       '</header>' +
-      place +
-      '<section class="sky anim" style="--i:2">' + svg + '</section>' +
-      slotsHtml +
+      panel +
+      '<div class="tiles anim" style="--i:2">' + weatherTile + routeTile + '</div>' +
+      place + slotsHtml + tomorrow +
       '<div class="foot">' + syncBadge() + '</div>';
 
-    if (enter && isToday) animateSun(now.hour);
-    const focus = app.querySelector('form [name="text"], form[data-form="place"] [name="place"]');
+    if (d.place) loadWeather(key, d.place, raw.placeGeo);
+    const focus = app.querySelector('form[data-form="add"] [name="text"], form[data-form="edit"] [name="text"], form[data-form="place"] [name="place"]');
     if (focus) focus.focus({ preventScroll: !ui.editPlace && !ui.adding && !ui.editing });
   }
 
+  // ---------- weather (Open-Meteo, free, no key) ----------
+  const WX_KEY = 'indiatrip.wx';
+  function wxCache() { try { return JSON.parse(localStorage.getItem(WX_KEY)) || {}; } catch (e) { return {}; } }
+  function wxStore(k, v) { const c = wxCache(); c[k] = v; try { localStorage.setItem(WX_KEY, JSON.stringify(c)); } catch (e) { /* full */ } }
+  function wxDescribe(code) {
+    if (code === 0) return ['Clear', 'sun'];
+    if (code <= 2) return ['Partly cloudy', 'partly'];
+    if (code === 3) return ['Cloudy', 'cloud'];
+    if (code === 45 || code === 48) return ['Fog', 'cloud'];
+    if (code >= 51 && code <= 57) return ['Drizzle', 'rain'];
+    if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return ['Rain', 'rain'];
+    if (code >= 71 && code <= 77) return ['Snow', 'cloud'];
+    if (code >= 95) return ['Thunderstorms', 'storm'];
+    return ['', 'cloud'];
+  }
+  const WX_ICON = {
+    sun: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+    partly: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v1.5M5.6 5.6l1 1M3 12h1.5M17.4 6.6l1-1"/><path d="M8.5 10.5a4 4 0 0 1 7.4-1.6"/><path d="M7 19h10a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.6A2.8 2.8 0 0 0 7 19z"/></svg>',
+    cloud: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 2A3 3 0 0 0 7 18z"/></svg>',
+    rain: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 2A3 3 0 0 0 7 14z"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3"/></svg>',
+    storm: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 2A3 3 0 0 0 7 14z"/><path d="M12 14l-2 4h3l-2 4"/></svg>'
+  };
+  async function geocodeName(name) {
+    const k = 'geo:' + name.toLowerCase();
+    const c = wxCache();
+    if (c[k]) return c[k];
+    const res = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=' + encodeURIComponent(name));
+    const j = await res.json();
+    const r = j.results && j.results[0];
+    if (!r) return null;
+    const geo = { lat: r.latitude, lon: r.longitude };
+    wxStore(k, geo);
+    return geo;
+  }
+  async function loadWeather(key, place, geo) {
+    const set = (big, small, icon) => {
+      const el = app.querySelector('[data-weather="' + key + '"]');
+      if (!el) return;
+      el.querySelector('.tile-big').innerHTML = (icon ? WX_ICON[icon] : '') + '<span>' + esc(big) + '</span>';
+      el.querySelector('.tile-small').textContent = small;
+    };
+    const ahead = diffDays(nowInTrip().date, key);
+    if (ahead > 15) {
+      const from = label(fmtDate(addDays(parseDate(key), -15)));
+      set('Soon', 'Forecast from ' + from.date + ' ' + from.mon, null);
+      return;
+    }
+    try {
+      const g = geo || await geocodeName(place);
+      if (!g) { set('—', 'Place not found · pick it from the list', null); return; }
+      const ck = 'wx:' + g.lat.toFixed(2) + ',' + g.lon.toFixed(2) + ':' + key;
+      const c = wxCache()[ck];
+      let day0 = c && Date.now() - c.at < 3 * 3600 * 1000 ? c.v : null;
+      if (!day0) {
+        const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + g.lat + '&longitude=' + g.lon +
+          '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto&start_date=' + key + '&end_date=' + key;
+        const j = await (await fetch(u)).json();
+        if (!j.daily || !j.daily.time || !j.daily.time.length) throw new Error('no data');
+        day0 = { max: j.daily.temperature_2m_max[0], min: j.daily.temperature_2m_min[0], rain: j.daily.precipitation_probability_max[0], code: j.daily.weather_code[0] };
+        wxStore(ck, { at: Date.now(), v: day0 });
+      }
+      const [desc, icon] = wxDescribe(day0.code);
+      set(Math.round(day0.min) + '–' + Math.round(day0.max) + '°', [desc, day0.rain != null ? 'rain ' + day0.rain + '%' : ''].filter(Boolean).join(' · '), icon);
+    } catch (e) {
+      set('—', 'Forecast unavailable', null);
+    }
+  }
+
+  // ---------- place search (Photon / OpenStreetMap, free, no key) ----------
+  let suggestTimer = null;
+  function biasFor() {
+    const raw = (data.days && data.days[route().key]) || {};
+    return raw.placeGeo || { lat: 10.5, lon: 77.5 }; // South India / Sri Lanka by default
+  }
+  async function searchPlaces(q) {
+    const b = biasFor();
+    try {
+      const res = await fetch('https://photon.komoot.io/api/?limit=6&lang=en&lat=' + b.lat + '&lon=' + b.lon + '&q=' + encodeURIComponent(q));
+      if (!res.ok) throw new Error('photon ' + res.status);
+      const j = await res.json();
+      return (j.features || []).map((f) => {
+        const p = f.properties || {};
+        const name = p.name || [p.housenumber, p.street].filter(Boolean).join(' ') || p.city || '';
+        const parts = [p.district || p.locality, p.city, p.county, p.state, p.country].filter((x, n, arr) => x && x !== name && arr.indexOf(x) === n);
+        return { name, sub: parts.join(', '), lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] };
+      }).filter((r) => r.name);
+    } catch (e) {
+      const res = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&format=json&name=' + encodeURIComponent(q));
+      const j = await res.json();
+      return (j.results || []).map((r) => ({ name: r.name, sub: [r.admin2, r.admin1, r.country].filter(Boolean).join(', '), lat: r.latitude, lon: r.longitude }));
+    }
+  }
+  function closeSuggest(except) {
+    app.querySelectorAll('.suggest').forEach((s) => { if (s !== except) s.remove(); });
+  }
+  function showSuggest(inp, results) {
+    closeSuggest();
+    if (!results.length || document.activeElement !== inp) return;
+    const box = document.createElement('div');
+    box.className = 'suggest';
+    box.setAttribute('role', 'listbox');
+    box.innerHTML = results.map((r, n) => '<button type="button" role="option" data-action="pick-geo" data-n="' + n + '">' + ICON.pin + '<span><b>' + esc(r.name) + '</b><small>' + esc(r.sub) + '</small></span></button>').join('');
+    box._results = results;
+    box._input = inp;
+    inp.closest('.geo-wrap').appendChild(box);
+  }
+  app.addEventListener('input', (e) => {
+    const inp = e.target.closest('input[data-geo-search]');
+    if (!inp) return;
+    if (inp.value !== inp.dataset.geoName) inp.dataset.geo = '';
+    clearTimeout(suggestTimer);
+    const q = inp.value.trim();
+    if (q.length < 2) { closeSuggest(); return; }
+    suggestTimer = setTimeout(async () => {
+      try { const r = await searchPlaces(q); if (inp.value.trim() === q) showSuggest(inp, r); } catch (err) { closeSuggest(); }
+    }, 300);
+  });
+  app.addEventListener('focusout', (e) => {
+    if (e.target.closest && e.target.closest('input[data-geo-search]')) setTimeout(() => { if (!app.contains(document.activeElement) || !document.activeElement.closest('.suggest')) closeSuggest(); }, 200);
+  });
+  function readGeo(input) {
+    if (!input || !input.dataset.geo || input.value.trim() !== input.dataset.geoName) return null;
+    try { return JSON.parse(input.dataset.geo); } catch (e) { return null; }
+  }
   // ---------- animations ----------
   function countUp() {
     app.querySelectorAll('[data-count]').forEach((el) => {
@@ -470,21 +679,6 @@
       requestAnimationFrame(step);
     });
   }
-  // The sun rises from 6:00 and travels along the arc to the current time.
-  function animateSun(target) {
-    const g = app.querySelector('.sun');
-    if (!g) return;
-    const from = 6, t0 = performance.now() + 450, dur = 1500;
-    const place = (h) => { const p = arcPoint(h); g.setAttribute('transform', 'translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ')'); };
-    place(from);
-    const step = (t) => {
-      const p = Math.max(0, Math.min(1, (t - t0) / dur));
-      place(from + (target - from) * easeOut(p));
-      if (p < 1 && g.isConnected) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }
-
   // ---------- events ----------
   app.addEventListener('click', (e) => {
     // Remember which day cell was tapped so its date morphs into the day title.
@@ -502,6 +696,22 @@
     const a = b.dataset.action;
     const key = route().key;
     if (a === 'settings') return openSettings();
+    if (a === 'copy') {
+      const v = b.dataset.copy;
+      (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => toast('Copied ' + v), () => toast(v));
+      return;
+    }
+    if (a === 'pick-geo') {
+      const box = b.closest('.suggest');
+      const r = box._results[Number(b.dataset.n)];
+      const inp = box._input;
+      inp.value = r.name;
+      inp.dataset.geo = JSON.stringify({ lat: Number(r.lat.toFixed(5)), lon: Number(r.lon.toFixed(5)), label: [r.name, r.sub].filter(Boolean).join(', ') });
+      inp.dataset.geoName = r.name;
+      closeSuggest();
+      inp.focus();
+      return;
+    }
     if (a === 'add') { ui = blankUi(); ui.adding = b.dataset.slot; return render(); }
     if (a === 'add-cancel' || a === 'item-cancel' || a === 'place-cancel') { ui = blankUi(); return render(); }
     if (a === 'item-edit') { ui = blankUi(); ui.editing = { slot: b.dataset.slot, id: b.dataset.id }; return render(); }
@@ -529,12 +739,16 @@
     const fd = new FormData(f);
     const text = String(fd.get('text') || '').trim();
     const where = String(fd.get('where') || '').trim();
+    const time = String(fd.get('time') || '').trim();
+    const whereGeo = readGeo(f.elements.where);
     const kind = f.dataset.form;
     if (kind === 'add') {
       if (!text) return;
       const slot = f.dataset.slot;
       const item = { id: uid(), text };
+      if (time) item.time = time;
       if (where) item.where = where;
+      if (where && whereGeo) item.geo = whereGeo;
       ui.adding = slot; // keep the form open for quick entry of several items
       ui.justAdded = item.id;
       change((dd) => { ensureDay(dd, key)[slot].push(Object.assign({}, item)); }, 'Add "' + text + '" on ' + key);
@@ -549,16 +763,26 @@
         const it = Object.assign({}, itemObj(list[j]), { text });
         if (!it.id) it.id = uid();
         if (where) it.where = where; else delete it.where;
+        if (where && whereGeo) it.geo = whereGeo; else if (!where || f.elements.where.value.trim() !== (itemObj(list[j]).where || '')) delete it.geo;
+        if (time) it.time = time; else delete it.time;
         list[j] = it;
       }, 'Edit item on ' + key);
     } else if (kind === 'place') {
       const placeV = String(fd.get('place') || '').trim();
       const stayV = String(fd.get('stay') || '').trim();
       const forward = !!fd.get('forward');
+      const placeGeo = readGeo(f.elements.place), stayGeo = readGeo(f.elements.stay);
+      const prevPlace = day(key).place, prevStay = day(key).stay;
       const days = tripDays();
       ui.editPlace = false;
       change((dd) => {
-        const apply = (k) => { const d = ensureDay(dd, k); if (placeV) d.place = placeV; else delete d.place; if (stayV) d.stay = stayV; else delete d.stay; };
+        const apply = (k) => {
+          const d = ensureDay(dd, k);
+          if (placeV) d.place = placeV; else delete d.place;
+          if (placeV && placeGeo) d.placeGeo = placeGeo; else if (!placeV || placeV !== prevPlace) delete d.placeGeo;
+          if (stayV) d.stay = stayV; else delete d.stay;
+          if (stayV && stayGeo) d.stayGeo = stayGeo; else if (!stayV || stayV !== prevStay) delete d.stayGeo;
+        };
         apply(key);
         if (forward) {
           for (let n = days.indexOf(key) + 1; n < days.length; n++) {
