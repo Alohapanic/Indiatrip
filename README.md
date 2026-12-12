@@ -35,7 +35,7 @@ You can edit this file directly on github.com (pencil icon) or from the page.
 To connect a device:
 
 1. On GitHub, go to **Settings → Developer settings → Fine-grained tokens → Generate new token**.
-2. Under **Repository access**, choose **Only select repositories** → `indiatrip`.
+2. Under **Repository access**, choose **Only select repositories** → `Indiatrip`.
 3. Under **Permissions → Contents**, choose **Read and write**.
 4. On the trip page, tap the status button (top right) and paste the token. Owner, repository and branch are filled in for you on GitHub Pages.
 
@@ -46,7 +46,7 @@ Viewers without a token see the published `trip.json`. It may take a minute or s
 ## Hosting on GitHub Pages
 
 Repository **Settings → Pages → Build and deployment → Deploy from a branch**, then choose `main` / `(root)`.
-The site will be at `https://alohapanic.github.io/indiatrip/`.
+The site will be at `https://alohapanic.github.io/Indiatrip/`.
 
 ## Run locally
 
