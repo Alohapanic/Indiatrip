@@ -491,7 +491,9 @@
             "lat": 9.4981,
             "lon": 76.3388,
             "label": "Alappuzha, Kerala, India"
-          }
+          },
+          "time": "10:00",
+          "star": true
         }
       ],
       "afternoon": [
@@ -514,8 +516,7 @@
             "lat": 9.92121,
             "lon": 76.27406,
             "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
-          },
-          "star": true
+          }
         }
       ],
       "evening": [],
