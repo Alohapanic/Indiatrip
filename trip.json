@@ -5,5 +5,256 @@
     "end": "2027-01-11",
     "timezone": "Asia/Kolkata"
   },
-  "days": {}
+  "days": {
+    "2026-12-31": {
+      "morning": [
+        {
+          "id": "s01",
+          "text": "Reminder: Kandy hotel free cancellation ends today. Tell them you'll check in late (~22:00–23:00)"
+        }
+      ],
+      "afternoon": [],
+      "evening": []
+    },
+    "2027-01-02": {
+      "morning": [
+        {
+          "id": "s02",
+          "text": "Reminder: last day (approx.) for a 50% refund on the Colombo hotel"
+        }
+      ],
+      "afternoon": [],
+      "evening": []
+    },
+    "2027-01-03": {
+      "morning": [
+        {
+          "id": "s03",
+          "text": "Reminder: if eta.gov.lk is still down, call SriLankan Airlines to confirm visa on arrival"
+        }
+      ],
+      "afternoon": [],
+      "evening": []
+    },
+    "2027-01-04": {
+      "place": "Kandy",
+      "stay": "360 Viewpoint by Queens Mount",
+      "morning": [],
+      "afternoon": [
+        {
+          "id": "s04",
+          "text": "Whole family at Kochi Terminal 3 by 13:15",
+          "where": "Cochin International Airport Terminal 3"
+        },
+        {
+          "id": "s05",
+          "text": "Flight UL 168, 16:15 → Colombo, lands 17:25"
+        }
+      ],
+      "evening": [
+        {
+          "id": "s06",
+          "text": "Immigration (ETA / visa on arrival), SIMs, change cash",
+          "where": "Bandaranaike International Airport"
+        },
+        {
+          "id": "s07",
+          "text": "Drop 4 big suitcases at left-luggage – keep the claim ticket",
+          "where": "Bandaranaike International Airport"
+        },
+        {
+          "id": "s08",
+          "text": "Meet Asanka → drive to Kandy (~3–4 hrs), dinner stop ~19:30"
+        },
+        {
+          "id": "s09",
+          "text": "Late check-in ~22:00–23:00"
+        }
+      ]
+    },
+    "2027-01-05": {
+      "place": "Nuwara Eliya",
+      "stay": "Hotel Sandathenna",
+      "morning": [
+        {
+          "id": "s10",
+          "text": "Tooth Temple (temple clothes)",
+          "where": "Temple of the Sacred Tooth Relic, Kandy"
+        }
+      ],
+      "afternoon": [
+        {
+          "id": "s11",
+          "text": "Tea centre",
+          "where": "Ramboda"
+        }
+      ],
+      "evening": [
+        {
+          "id": "s12",
+          "text": "Arrive Nuwara Eliya – warm layers, nights ~8–12°C"
+        }
+      ]
+    },
+    "2027-01-06": {
+      "place": "Nuwara Eliya",
+      "stay": "Hotel Sandathenna",
+      "morning": [
+        {
+          "id": "s13",
+          "text": "Seetha Amman Temple",
+          "where": "Seetha Amman Temple"
+        },
+        {
+          "id": "s14",
+          "text": "Hakgala Botanical Garden",
+          "where": "Hakgala Botanical Garden"
+        }
+      ],
+      "afternoon": [
+        {
+          "id": "s15",
+          "text": "Ambewela",
+          "where": "Ambewela"
+        },
+        {
+          "id": "s16",
+          "text": "High tea at The Grand Hotel (to book)",
+          "where": "The Grand Hotel, Nuwara Eliya"
+        }
+      ],
+      "evening": [
+        {
+          "id": "s17",
+          "text": "Gregory Lake",
+          "where": "Gregory Lake"
+        }
+      ]
+    },
+    "2027-01-07": {
+      "place": "Koggala",
+      "stay": "Koggala Beach Hotel",
+      "morning": [
+        {
+          "id": "s18",
+          "text": "Demodara loop",
+          "where": "Demodara"
+        },
+        {
+          "id": "s19",
+          "text": "Nine Arch Bridge",
+          "where": "Nine Arch Bridge, Ella"
+        }
+      ],
+      "afternoon": [
+        {
+          "id": "s20",
+          "text": "Ravana Falls",
+          "where": "Ravana Falls"
+        }
+      ],
+      "evening": [
+        {
+          "id": "s21",
+          "text": "Drive to Koggala"
+        },
+        {
+          "id": "s22",
+          "text": "Take seasickness tablets tonight"
+        }
+      ]
+    },
+    "2027-01-08": {
+      "place": "Koggala",
+      "stay": "Koggala Beach Hotel",
+      "morning": [
+        {
+          "id": "s23",
+          "text": "Whale watching (to book – are the parents going?)",
+          "where": "Mirissa"
+        }
+      ],
+      "afternoon": [
+        {
+          "id": "s24",
+          "text": "Galle Fort (or Koggala Lake – undecided)",
+          "where": "Galle Fort"
+        }
+      ],
+      "evening": []
+    },
+    "2027-01-09": {
+      "place": "Colombo",
+      "stay": "The Steuart by Citrus",
+      "morning": [
+        {
+          "id": "s25",
+          "text": "Drive Koggala → Colombo"
+        }
+      ],
+      "afternoon": [
+        {
+          "id": "s26",
+          "text": "Galle Face Green",
+          "where": "Galle Face Green"
+        }
+      ],
+      "evening": [
+        {
+          "id": "s27",
+          "text": "Ministry of Crab – if wanted",
+          "where": "Ministry of Crab"
+        }
+      ]
+    },
+    "2027-01-10": {
+      "place": "Colombo",
+      "stay": "The Steuart by Citrus (room held until 9 pm)",
+      "morning": [
+        {
+          "id": "s28",
+          "text": "Parents leave hotel ~03:00–03:30 (transfer to book)"
+        },
+        {
+          "id": "s29",
+          "text": "Parents fly UL 165, 08:05 → Kochi 09:15"
+        }
+      ],
+      "afternoon": [
+        {
+          "id": "s30",
+          "text": "Pack and shower before 9 pm"
+        }
+      ],
+      "evening": [
+        {
+          "id": "s31",
+          "text": "Transfer to airport ~21:30 (to book)"
+        },
+        {
+          "id": "s32",
+          "text": "Collect 4 suitcases from left-luggage before check-in",
+          "where": "Bandaranaike International Airport"
+        }
+      ]
+    },
+    "2027-01-11": {
+      "place": "Melbourne",
+      "stay": "Home",
+      "morning": [
+        {
+          "id": "s33",
+          "text": "Flight UL 604, 00:35 → Melbourne T2"
+        }
+      ],
+      "afternoon": [
+        {
+          "id": "s34",
+          "text": "Land 16:00 – declare all food (tea, spices, sweets) on the incoming card",
+          "where": "Melbourne Airport Terminal 2"
+        }
+      ],
+      "evening": []
+    }
+  }
 }
