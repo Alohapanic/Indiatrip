@@ -293,6 +293,33 @@
           "where": "Kodungallur"
         }
       ]
+    },
+    "2026-12-16": {
+      "morning": [
+        {
+          "id": "fl16a",
+          "text": "At Melbourne T2 by ~04:10 (3 hrs before) – choose seats at check-in",
+          "where": "Melbourne Airport Terminal 2"
+        },
+        {
+          "id": "fl16b",
+          "text": "Flight UL 609 (SriLankan, PNR FQHCLH, agent ref YZVFNP, Economy, 30 kg bags) – dep Melbourne T2 07:10 → arr Colombo 12:10"
+        }
+      ],
+      "afternoon": [
+        {
+          "id": "fl16c",
+          "text": "Change in Colombo (~1 h 55 min)",
+          "where": "Bandaranaike International Airport"
+        },
+        {
+          "id": "fl16d",
+          "text": "Flight UL 167 (SriLankan, PNR FQHCLH) – dep Colombo 14:05 → arr Kochi T3 15:15",
+          "where": "Cochin International Airport Terminal 3"
+        }
+      ],
+      "evening": [],
+      "place": "Kochi"
     }
   }
 }
