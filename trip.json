@@ -479,8 +479,41 @@
       }
     },
     "2026-12-19": {
-      "morning": [],
-      "afternoon": [],
+      "morning": [
+        {
+          "id": "vk19a",
+          "text": "Visakh heads to Alappuzha",
+          "where": "Alappuzha",
+          "geo": {
+            "lat": 9.4981,
+            "lon": 76.3388,
+            "label": "Alappuzha, Kerala, India"
+          }
+        }
+      ],
+      "afternoon": [
+        {
+          "id": "vk19b",
+          "text": "Visakh: lunch in Alappuzha",
+          "where": "Alappuzha",
+          "geo": {
+            "lat": 9.4981,
+            "lon": 76.3388,
+            "label": "Alappuzha, Kerala, India"
+          }
+        },
+        {
+          "id": "vk19c",
+          "text": "Visakh back in Palluruthy",
+          "time": "16:00",
+          "where": "Palluruthy",
+          "geo": {
+            "lat": 9.92121,
+            "lon": 76.27406,
+            "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
+          }
+        }
+      ],
       "evening": [],
       "place": "Edakochi",
       "placeGeo": {
