@@ -421,3 +421,18 @@ html[data-dir=next] .day-title h1, html[data-dir=prev] .day-title h1 { view-tran
 .note-dot { width: 7px; height: 7px; border-radius: 50%; background: #E9A178; box-shadow: 0 0 0 2px #fff; }
 .star { color: #C9733F; }
 .panel-later.star-line .eyebrow-s { color: var(--apricot); }
+
+/* highlight star on each item */
+.item { grid-template-columns: 46px minmax(0, 1fr) 40px; }
+.star-btn { width: 40px; height: 40px; margin-top: 2px; border: 0; background: none; border-radius: 50%; color: rgba(59, 31, 58, 0.28); display: inline-flex; align-items: center; justify-content: center; transition: color 0.2s, transform 0.2s var(--ease); }
+.star-btn:hover { color: var(--apricot); }
+.star-btn:active { transform: scale(0.85); }
+.star-btn .star-ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.star-btn.on { color: #D9884F; }
+.star-btn.on .star-ico { fill: currentColor; }
+.star-btn.launch { animation: starlaunch 0.4s var(--ease); }
+.fly-star { position: fixed; z-index: 50; width: 28px; height: 28px; color: var(--apricot); pointer-events: none; filter: drop-shadow(0 4px 10px rgba(233, 161, 120, 0.8)); }
+.fly-star .star-ico { width: 28px; height: 28px; fill: currentColor; stroke: none; }
+.panel-title.star-pop { animation: starpop 0.7s var(--ease); }
+@keyframes starlaunch { 0% { transform: scale(1); } 40% { transform: scale(1.4); } 100% { transform: scale(1); } }
+@keyframes starpop { 0% { opacity: 0; transform: translateY(10px) scale(0.96); text-shadow: 0 0 0 rgba(233, 161, 120, 0); } 50% { opacity: 1; text-shadow: 0 0 24px rgba(233, 161, 120, 0.9); } 100% { transform: none; text-shadow: none; } }

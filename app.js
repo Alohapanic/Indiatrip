@@ -19,6 +19,7 @@
   const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const FLOWER = '<svg class="flower" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6.2" r="4.6"/><circle cx="17.5" cy="10.2" r="4.6"/><circle cx="15.4" cy="16.7" r="4.6"/><circle cx="8.6" cy="16.7" r="4.6"/><circle cx="6.5" cy="10.2" r="4.6"/><circle class="flower-eye" cx="12" cy="12" r="2.3"/></svg>';
+  const STAR = '<svg class="star-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>';
   const ICON = {
     back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>',
     prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
@@ -42,7 +43,7 @@
 
   const app = document.getElementById('app');
   const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function blankUi() { return { editing: null, adding: null, editPlace: false, addingNote: false, justAdded: null }; }
+  function blankUi() { return { editing: null, adding: null, editPlace: false, addingNote: false, justAdded: null, starPop: false }; }
 
   // ---------- helpers ----------
   function esc(s) {
@@ -243,6 +244,7 @@
     app.classList.toggle('enter', enter);
     if (r.view === 'day') renderDay(r.key, enter); else renderOverview(enter);
     ui.justAdded = null;
+    ui.starPop = false;
   }
 
   function renderOverview(enter) {
@@ -461,7 +463,7 @@
     const panel = '<section class="panel anim" style="--i:1">' +
       '<div class="panel-main">' +
         '<div class="panel-head"><span class="eyebrow-s">' + esc(head) + '</span>' + (chip ? '<span class="panel-chip">' + esc(chip) + '</span>' : '') + '</div>' +
-        '<div class="panel-title">' + esc(title) + '</div>' +
+        '<div class="panel-title' + (ui.starPop ? ' star-pop' : '') + '">' + esc(title) + '</div>' +
         (sub ? '<div class="panel-sub"><span>' + esc(sub) + '</span><a class="btn apricot small-btn" href="' + (subGeo ? 'https://www.google.com/maps/dir/?api=1&destination=' + subGeo.lat + ',' + subGeo.lon : 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(sub)) + '" target="_blank" rel="noopener">Directions</a></div>' : '') +
         later +
       '</div>' + pass + '</section>';
@@ -514,21 +516,20 @@
             '<input name="text" value="' + esc(it.text) + '" aria-label="What" required autocomplete="off">' +
             '<div class="row-tw"><input name="time" type="time" value="' + esc(t) + '" aria-label="Time (optional)">' +
             '<span class="geo-wrap"><input name="where" data-geo-search value="' + esc(it.where || '') + '" data-geo="' + esc(it.geo ? JSON.stringify(it.geo) : '') + '" data-geo-name="' + esc(it.geo ? it.where : '') + '" placeholder="Where? (optional)" aria-label="Where" autocomplete="off"></span></div>' +
-            '<label class="check"><input type="checkbox" name="star"' + (it.star ? ' checked' : '') + '> ★ Day\'s highlight (shown at the top)</label>' +
             '<div class="actions"><button type="button" class="danger" data-action="item-delete" data-slot="' + s.key + '" data-id="' + esc(id) + '">Delete</button><span class="grow"></span>' +
             '<button type="button" class="ghost" data-action="item-cancel">Cancel</button><button class="primary">Save</button></div></form></li>';
         }
         return '<li class="item' + (ui.justAdded === id ? ' pop' : '') + '" data-id="' + esc(id) + '">' +
           '<span class="item-time">' + esc(t) + (t && it.tz ? '<small>' + esc(tzShort(it.tz)) + '</small>' : '') + '</span>' +
-          '<div class="item-body"><button class="item-text" data-action="item-edit" data-slot="' + s.key + '" data-id="' + esc(id) + '">' + (it.star ? '<span class="star" aria-label="Highlight">★</span> ' : '') + esc(it.text) + '</button>' +
-          (it.where ? '<a class="where" href="' + geoUrl(it.geo, it.where) + '" target="_blank" rel="noopener">' + ICON.pin + '<span>' + esc(it.where) + '</span></a>' : '') + '</div></li>';
+          '<div class="item-body"><button class="item-text" data-action="item-edit" data-slot="' + s.key + '" data-id="' + esc(id) + '">' + esc(it.text) + '</button>' +
+          (it.where ? '<a class="where" href="' + geoUrl(it.geo, it.where) + '" target="_blank" rel="noopener">' + ICON.pin + '<span>' + esc(it.where) + '</span></a>' : '') + '</div>' +
+          '<button class="star-btn' + (it.star ? ' on' : '') + '" data-action="star" data-slot="' + s.key + '" data-id="' + esc(id) + '" aria-pressed="' + (it.star ? 'true' : 'false') + '" aria-label="Highlight of the day">' + STAR + '</button></li>';
       }).join('');
       const adding = ui.adding === s.key
         ? '<form class="item-form" data-form="add" data-slot="' + s.key + '">' +
           '<input name="text" placeholder="What are you doing?" aria-label="What" required autocomplete="off">' +
           '<div class="row-tw"><input name="time" type="time" aria-label="Time (optional)">' +
           '<span class="geo-wrap"><input name="where" data-geo-search placeholder="Where? (optional)" aria-label="Where" autocomplete="off"></span></div>' +
-          '<label class="check"><input type="checkbox" name="star"> ★ Day\'s highlight</label>' +
           '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="add-cancel">Done</button><button class="primary apricot">Add</button></div></form>'
         : '<button class="add" data-action="add" data-slot="' + s.key + '">' + ICON.plus + '<span>' + (items.length ? 'Add' : 'Free · add something') + '</span></button>';
       return '<section class="card slot anim slot-' + s.key + (k === cur ? ' current' : '') + (isToday && k < cur ? ' done' : '') + '" style="--i:' + (4 + k) + '">' +
@@ -714,6 +715,30 @@
       requestAnimationFrame(step);
     });
   }
+  // A star lifts off the item and flies up into the top panel.
+  function flyStar(from, to, done) {
+    const a = from.getBoundingClientRect();
+    const b0 = to.getBoundingClientRect();
+    const scroll = window.scrollY;
+    const fly = document.createElement('div');
+    fly.className = 'fly-star';
+    fly.innerHTML = STAR;
+    fly.style.left = (a.left + a.width / 2 - 14) + 'px';
+    fly.style.top = (a.top + a.height / 2 - 14) + 'px';
+    document.body.appendChild(fly);
+    from.classList.add('on', 'launch');
+    // The page scrolls to the top while the star travels, so aim for where the panel will be.
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const dx = (b0.left + 28) - (a.left + a.width / 2);
+    const dy = (b0.top + scroll + b0.height / 2) - (a.top + a.height / 2);
+    const anim = fly.animate([
+      { transform: 'translate(0px, 0px) scale(1) rotate(0deg)', opacity: 1 },
+      { transform: 'translate(' + (dx * 0.25) + 'px, ' + (dy * 0.35) + 'px) scale(1.8) rotate(120deg)', opacity: 1, offset: 0.35 },
+      { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(0.5) rotate(320deg)', opacity: 0.3 }
+    ], { duration: 800, easing: 'cubic-bezier(0.45, 0, 0.2, 1)' });
+    anim.onfinish = () => { fly.remove(); done(); };
+  }
+
   // ---------- events ----------
   app.addEventListener('click', (e) => {
     // Remember which day cell was tapped so its date morphs into the day title.
@@ -749,6 +774,24 @@
     }
     if (a === 'add') { ui = blankUi(); ui.adding = b.dataset.slot; return render(); }
     if (a === 'add-cancel' || a === 'item-cancel' || a === 'place-cancel' || a === 'note-cancel') { ui = blankUi(); return render(); }
+    if (a === 'star') {
+      const slot = b.dataset.slot, id = b.dataset.id, turnOn = !b.classList.contains('on');
+      const apply = () => {
+        ui.starPop = turnOn;
+        change((dd) => {
+          const dday = ensureDay(dd, key);
+          SLOTS.forEach((s) => dday[s.key].forEach((x, n) => {
+            if (!x || typeof x !== 'object') return;
+            if ((x.id || String(n)) === id && s.key === slot) { if (turnOn) x.star = true; else delete x.star; }
+            else if (turnOn) delete x.star;
+          }));
+        }, (turnOn ? 'Highlight' : 'Unhighlight') + ' item on ' + key);
+      };
+      const target = app.querySelector('.panel-title');
+      if (!turnOn || !target || reducedMotion()) return apply();
+      flyStar(b, target, apply);
+      return;
+    }
     if (a === 'note-add') { ui = blankUi(); ui.addingNote = true; return render(); }
     if (a === 'note-delete') {
       const id = b.dataset.id;
@@ -782,7 +825,6 @@
     const where = String(fd.get('where') || '').trim();
     const time = String(fd.get('time') || '').trim();
     const whereGeo = readGeo(f.elements.where);
-    const starOn = !!fd.get('star');
     const clearStars = (dday) => SLOTS.forEach((s) => dday[s.key].forEach((x) => { if (x && typeof x === 'object') delete x.star; }));
     const kind = f.dataset.form;
     if (kind === 'note') {
@@ -801,8 +843,7 @@
       if (where && whereGeo) item.geo = whereGeo;
       ui.adding = slot; // keep the form open for quick entry of several items
       ui.justAdded = item.id;
-      if (starOn) item.star = true;
-      change((dd) => { const dday = ensureDay(dd, key); if (starOn) clearStars(dday); dday[slot].push(Object.assign({}, item)); }, 'Add "' + text + '" on ' + key);
+      change((dd) => { ensureDay(dd, key)[slot].push(Object.assign({}, item)); }, 'Add "' + text + '" on ' + key);
     } else if (kind === 'edit') {
       if (!text) return;
       const slot = f.dataset.slot, id = f.dataset.id;
@@ -816,7 +857,6 @@
         if (where) it.where = where; else delete it.where;
         if (where && whereGeo) it.geo = whereGeo; else if (!where || f.elements.where.value.trim() !== (itemObj(list[j]).where || '')) delete it.geo;
         if (time) it.time = time; else delete it.time;
-        if (starOn) { clearStars(ensureDay(dd, key)); it.star = true; } else delete it.star;
         list[j] = it;
       }, 'Edit item on ' + key);
     } else if (kind === 'place') {
