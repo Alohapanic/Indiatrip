@@ -48,7 +48,8 @@
         },
         {
           "id": "s05",
-          "text": "Flight UL 168, 16:15 → Colombo, lands 17:25"
+          "text": "Flight UL 168 (SriLankan, PNR FQHCLH, Economy, 30 kg bags) – dep Kochi T3 16:15 → arr Colombo 17:25",
+          "where": "Cochin International Airport Terminal 3"
         }
       ],
       "evening": [
@@ -229,11 +230,16 @@
       "evening": [
         {
           "id": "s31",
-          "text": "Transfer to airport ~21:30 (to book)"
+          "text": "Transfer to airport ~21:30 (to book) for UL 604 at 00:35"
         },
         {
           "id": "s32",
           "text": "Collect 4 suitcases from left-luggage before check-in",
+          "where": "Bandaranaike International Airport"
+        },
+        {
+          "id": "s35",
+          "text": "Check in for UL 604 (PNR FQHCLH, 30 kg bags) – departs 00:35 after midnight",
           "where": "Bandaranaike International Airport"
         }
       ]
@@ -244,7 +250,8 @@
       "morning": [
         {
           "id": "s33",
-          "text": "Flight UL 604, 00:35 → Melbourne T2"
+          "text": "Flight UL 604 (SriLankan, PNR FQHCLH, Economy) – dep Colombo 00:35 → arr Melbourne T2 16:00",
+          "where": "Bandaranaike International Airport"
         }
       ],
       "afternoon": [
