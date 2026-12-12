@@ -15,12 +15,13 @@
       ],
       "afternoon": [],
       "evening": [],
-      "place": "Edakochi",
+      "place": "Palluruthy",
       "placeGeo": {
-        "lat": 9.91289,
-        "lon": 76.28275,
-        "label": "Edakochi, Kochi, Kerala, India"
-      }
+        "lat": 9.92121,
+        "lon": 76.27406,
+        "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
+      },
+      "stay": "Varmayil"
     },
     "2027-01-02": {
       "morning": [
@@ -31,12 +32,13 @@
       ],
       "afternoon": [],
       "evening": [],
-      "place": "Edakochi",
+      "place": "Palluruthy",
       "placeGeo": {
-        "lat": 9.91289,
-        "lon": 76.28275,
-        "label": "Edakochi, Kochi, Kerala, India"
-      }
+        "lat": 9.92121,
+        "lon": 76.27406,
+        "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
+      },
+      "stay": "Varmayil"
     },
     "2027-01-03": {
       "morning": [
@@ -47,17 +49,23 @@
       ],
       "afternoon": [],
       "evening": [],
-      "place": "Edakochi",
+      "place": "Palluruthy",
       "placeGeo": {
-        "lat": 9.91289,
-        "lon": 76.28275,
-        "label": "Edakochi, Kochi, Kerala, India"
-      }
+        "lat": 9.92121,
+        "lon": 76.27406,
+        "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
+      },
+      "stay": "Varmayil"
     },
     "2027-01-04": {
       "place": "Kandy",
       "stay": "360 Viewpoint by Queens Mount",
-      "morning": [],
+      "morning": [
+        {
+          "id": "lv04",
+          "text": "Leave Palluruthy for Kochi airport"
+        }
+      ],
       "afternoon": [
         {
           "id": "s04",
@@ -363,12 +371,13 @@
           "where": "Kodungallur"
         }
       ],
-      "place": "Edakochi",
+      "place": "Pallippuram",
       "placeGeo": {
-        "lat": 9.91289,
-        "lon": 76.28275,
-        "label": "Edakochi, Kochi, Kerala, India"
-      }
+        "lat": 10.172,
+        "lon": 76.178,
+        "label": "Pallippuram, Munambam, Ernakulam, Kerala, India (approx.)"
+      },
+      "stay": "Pallippuram, Munambam"
     },
     "2026-12-16": {
       "morning": [
@@ -439,12 +448,13 @@
         }
       ],
       "evening": [],
-      "place": "Edakochi",
+      "place": "Palluruthy",
       "placeGeo": {
-        "lat": 9.91289,
-        "lon": 76.28275,
-        "label": "Edakochi, Kochi, Kerala, India"
-      }
+        "lat": 9.92121,
+        "lon": 76.27406,
+        "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
+      },
+      "stay": "Varmayil"
     },
     "2026-12-17": {
       "morning": [],
@@ -535,48 +545,63 @@
       }
     },
     "2026-12-27": {
-      "morning": [],
+      "morning": [
+        {
+          "id": "ret27",
+          "text": "Return to Palluruthy",
+          "where": "Palluruthy",
+          "geo": {
+            "lat": 9.92121,
+            "lon": 76.27406,
+            "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
+          }
+        }
+      ],
       "afternoon": [],
       "evening": [],
-      "place": "Edakochi",
+      "place": "Palluruthy",
       "placeGeo": {
-        "lat": 9.91289,
-        "lon": 76.28275,
-        "label": "Edakochi, Kochi, Kerala, India"
-      }
+        "lat": 9.92121,
+        "lon": 76.27406,
+        "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
+      },
+      "stay": "Varmayil"
     },
     "2026-12-28": {
       "morning": [],
       "afternoon": [],
       "evening": [],
-      "place": "Edakochi",
+      "place": "Palluruthy",
       "placeGeo": {
-        "lat": 9.91289,
-        "lon": 76.28275,
-        "label": "Edakochi, Kochi, Kerala, India"
-      }
+        "lat": 9.92121,
+        "lon": 76.27406,
+        "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
+      },
+      "stay": "Varmayil"
     },
     "2026-12-29": {
       "morning": [],
       "afternoon": [],
       "evening": [],
-      "place": "Edakochi",
+      "place": "Palluruthy",
       "placeGeo": {
-        "lat": 9.91289,
-        "lon": 76.28275,
-        "label": "Edakochi, Kochi, Kerala, India"
-      }
+        "lat": 9.92121,
+        "lon": 76.27406,
+        "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
+      },
+      "stay": "Varmayil"
     },
     "2026-12-30": {
       "morning": [],
       "afternoon": [],
       "evening": [],
-      "place": "Edakochi",
+      "place": "Palluruthy",
       "placeGeo": {
-        "lat": 9.91289,
-        "lon": 76.28275,
-        "label": "Edakochi, Kochi, Kerala, India"
-      }
+        "lat": 9.92121,
+        "lon": 76.27406,
+        "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
+      },
+      "stay": "Varmayil"
     }
   }
 }
