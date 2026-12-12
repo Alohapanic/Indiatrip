@@ -436,3 +436,4 @@ html[data-dir=next] .day-title h1, html[data-dir=prev] .day-title h1 { view-tran
 .panel-title.star-pop { animation: starpop 0.7s var(--ease); }
 @keyframes starlaunch { 0% { transform: scale(1); } 40% { transform: scale(1.4); } 100% { transform: scale(1); } }
 @keyframes starpop { 0% { opacity: 0; transform: translateY(10px) scale(0.96); text-shadow: 0 0 0 rgba(233, 161, 120, 0); } 50% { opacity: 1; text-shadow: 0 0 24px rgba(233, 161, 120, 0.9); } 100% { transform: none; text-shadow: none; } }
+a.stay-name { color: var(--fg); text-decoration-color: rgba(142, 59, 118, 0.4); }

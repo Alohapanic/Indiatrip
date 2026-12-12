@@ -486,6 +486,7 @@
       place = '<form class="card place-card" data-form="place">' +
         '<label>Place / city<span class="geo-wrap"><input name="place" data-geo-search value="' + esc(d.place) + '" data-geo="' + esc(raw.placeGeo ? JSON.stringify(raw.placeGeo) : '') + '" data-geo-name="' + esc(raw.placeGeo ? d.place : '') + '" placeholder="Search a town or area, e.g. Kodungallur" autocomplete="off"></span></label>' +
         '<label>Staying at<span class="geo-wrap"><input name="stay" data-geo-search value="' + esc(d.stay) + '" data-geo="' + esc(raw.stayGeo ? JSON.stringify(raw.stayGeo) : '') + '" data-geo-name="' + esc(raw.stayGeo ? d.stay : '') + '" placeholder="Search a hotel or address" autocomplete="off"></span></label>' +
+        '<label>Stay map link (optional)<input name="stayUrl" type="url" inputmode="url" value="' + esc(raw.stayUrl || '') + '" placeholder="Paste a Google Maps link" autocomplete="off"></label>' +
         '<label class="check"><input type="checkbox" name="forward"> Use the same place for the following empty days</label>' +
         '<div class="actions"><span class="hint-s">Pick from the list to pin the exact spot on the map</span><span class="grow"></span><button type="button" class="ghost" data-action="place-cancel">Cancel</button><button class="primary">Save</button></div>' +
         '</form>';
@@ -495,7 +496,7 @@
           (d.place ? '<a class="place-name" href="' + geoUrl(raw.placeGeo, d.place) + '" target="_blank" rel="noopener">' + esc(d.place) + '</a>' + (raw.placeGeo ? '' : '<span class="unpinned" title="Not pinned to an exact spot yet">not pinned</span>') : '<span class="muted">No place yet</span>') +
           '<span class="grow"></span><button class="icon-btn" data-action="place-edit" aria-label="Edit place and stay">' + ICON.edit + '</button></div>' +
         '<div class="place-row stay"><span class="icon">' + ICON.bed + '</span>' +
-          (d.stay ? '<span class="stay-name">' + esc(d.stay) + '</span><a class="nav-link" href="' + (raw.stayGeo ? 'https://www.google.com/maps/dir/?api=1&destination=' + raw.stayGeo.lat + ',' + raw.stayGeo.lon : 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(d.stay + (d.place ? ', ' + d.place : ''))) + '" target="_blank" rel="noopener">Navigate</a>' : '<span class="muted">Where are you staying?</span>') + '</div>' +
+          (d.stay ? (raw.stayUrl ? '<a class="stay-name" href="' + esc(raw.stayUrl) + '" target="_blank" rel="noopener">' + esc(d.stay) + '</a>' : '<span class="stay-name">' + esc(d.stay) + '</span>') + '<a class="nav-link" href="' + (raw.stayUrl ? esc(raw.stayUrl) : raw.stayGeo ? 'https://www.google.com/maps/dir/?api=1&destination=' + raw.stayGeo.lat + ',' + raw.stayGeo.lon : 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(d.stay + (d.place ? ', ' + d.place : ''))) + '" target="_blank" rel="noopener">Navigate</a>' : '<span class="muted">Where are you staying?</span>') + '</div>' +
         '</section>';
     }
 
@@ -864,6 +865,8 @@
       const stayV = String(fd.get('stay') || '').trim();
       const forward = !!fd.get('forward');
       const placeGeo = readGeo(f.elements.place), stayGeo = readGeo(f.elements.stay);
+      const stayUrlV = String(fd.get('stayUrl') || '').trim();
+      const stayUrl = /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|(www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)\//i.test(stayUrlV) ? stayUrlV : '';
       const prevPlace = day(key).place, prevStay = day(key).stay;
       const days = tripDays();
       ui.editPlace = false;
@@ -874,6 +877,7 @@
           if (placeV && placeGeo) d.placeGeo = placeGeo; else if (!placeV || placeV !== prevPlace) delete d.placeGeo;
           if (stayV) d.stay = stayV; else delete d.stay;
           if (stayV && stayGeo) d.stayGeo = stayGeo; else if (!stayV || stayV !== prevStay) delete d.stayGeo;
+          if (stayV && stayUrl) d.stayUrl = stayUrl; else delete d.stayUrl;
         };
         apply(key);
         if (forward) {

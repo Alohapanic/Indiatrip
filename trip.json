@@ -22,7 +22,8 @@
           "id": "s01",
           "text": "Kandy hotel free cancellation ends today. Tell them you'll check in late (~22:00–23:00)"
         }
-      ]
+      ],
+      "stayUrl": "https://maps.app.goo.gl/61khwWeKSthVwacj7"
     },
     "2027-01-02": {
       "morning": [],
@@ -40,7 +41,8 @@
           "id": "s02",
           "text": "Last day (approx.) for a 50% refund on the Colombo hotel"
         }
-      ]
+      ],
+      "stayUrl": "https://maps.app.goo.gl/61khwWeKSthVwacj7"
     },
     "2027-01-03": {
       "morning": [],
@@ -58,7 +60,8 @@
           "id": "s03",
           "text": "If eta.gov.lk is still down, call SriLankan Airlines to confirm visa on arrival"
         }
-      ]
+      ],
+      "stayUrl": "https://maps.app.goo.gl/61khwWeKSthVwacj7"
     },
     "2027-01-04": {
       "place": "Kandy",
@@ -356,7 +359,8 @@
         "lon": 76.27406,
         "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
       },
-      "stay": "Varmayil"
+      "stay": "Varmayil",
+      "stayUrl": "https://maps.app.goo.gl/61khwWeKSthVwacj7"
     },
     "2026-12-26": {
       "morning": [
@@ -468,7 +472,8 @@
         "lon": 76.27406,
         "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
       },
-      "stay": "Varmayil"
+      "stay": "Varmayil",
+      "stayUrl": "https://maps.app.goo.gl/61khwWeKSthVwacj7"
     },
     "2026-12-17": {
       "morning": [],
@@ -614,7 +619,8 @@
         "lon": 76.27406,
         "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
       },
-      "stay": "Varmayil"
+      "stay": "Varmayil",
+      "stayUrl": "https://maps.app.goo.gl/61khwWeKSthVwacj7"
     },
     "2026-12-28": {
       "morning": [],
@@ -626,7 +632,8 @@
         "lon": 76.27406,
         "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
       },
-      "stay": "Varmayil"
+      "stay": "Varmayil",
+      "stayUrl": "https://maps.app.goo.gl/61khwWeKSthVwacj7"
     },
     "2026-12-29": {
       "morning": [],
@@ -638,7 +645,8 @@
         "lon": 76.27406,
         "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
       },
-      "stay": "Varmayil"
+      "stay": "Varmayil",
+      "stayUrl": "https://maps.app.goo.gl/61khwWeKSthVwacj7"
     },
     "2026-12-30": {
       "morning": [],
@@ -650,7 +658,8 @@
         "lon": 76.27406,
         "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
       },
-      "stay": "Varmayil"
+      "stay": "Varmayil",
+      "stayUrl": "https://maps.app.goo.gl/61khwWeKSthVwacj7"
     }
   }
 }
