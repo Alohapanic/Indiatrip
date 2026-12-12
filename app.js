@@ -29,6 +29,7 @@
     plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
     gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
     alert: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
     lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
     info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
     edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>'
@@ -792,8 +793,8 @@
       ? '<a class="tile route" href="' + dirUrl(stops) + '" target="_blank" rel="noopener"><span class="eyebrow-s">Today\'s route</span><span class="tile-big">' + stops.length + (stops.length === 1 ? ' stop' : ' stops') + '</span><span class="tile-small link">Open in Maps →</span></a>'
       : '<div class="tile"><span class="eyebrow-s">Today\'s route</span><span class="tile-big">No stops</span><span class="tile-small">Add a “where” to an item</span></div>';
 
-    // ---- location card ----
-    let place;
+    // ---- place / stay editor (opened from the Tonight line) ----
+    let place = '';
     if (ui.editPlace) {
       place = '<form class="card place-card" data-form="place">' +
         '<label>Place / city<span class="geo-wrap"><input name="place" data-geo-search value="' + esc(d.place) + '" data-geo="' + esc(raw.placeGeo ? JSON.stringify(raw.placeGeo) : '') + '" data-geo-name="' + esc(raw.placeGeo ? d.place : '') + '" placeholder="Search a town or area, e.g. Kodungallur" autocomplete="off"></span></label>' +
@@ -802,18 +803,12 @@
         '<label class="check"><input type="checkbox" name="forward"> Use the same place for the following empty days</label>' +
         '<div class="actions"><span class="hint-s">Pick from the list to pin the exact spot on the map</span><span class="grow"></span><button type="button" class="ghost" data-action="place-cancel">Cancel</button><button class="primary">Save</button></div>' +
         '</form>';
-    } else {
-      place = '<section class="card place-card anim" style="--i:3">' +
-        '<div class="place-row"><span class="pin-dot" style="background:' + cityColor + '">' + ICON.pin + '</span>' +
-          (d.place ? '<a class="place-name" href="' + geoUrl(raw.placeGeo, d.place) + '" target="_blank" rel="noopener">' + esc(d.place) + '</a>' + (raw.placeGeo ? '' : '<span class="unpinned" title="Not pinned to an exact spot yet">not pinned</span>') : '<span class="muted">No place yet</span>') +
-          '<span class="grow"></span><button class="icon-btn" data-action="place-edit" aria-label="Edit place and stay">' + ICON.edit + '</button></div>' +
-        '<div class="place-row stay"><span class="icon">' + ICON.bed + '</span>' +
-          (d.stay ? (raw.stayUrl ? '<a class="stay-name" href="' + esc(raw.stayUrl) + '" target="_blank" rel="noopener">' + esc(d.stay) + '</a>' : '<span class="stay-name">' + esc(d.stay) + '</span>') + '<a class="nav-link" href="' + (raw.stayUrl ? esc(raw.stayUrl) : raw.stayGeo ? 'https://www.google.com/maps/dir/?api=1&destination=' + raw.stayGeo.lat + ',' + raw.stayGeo.lon : 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(d.stay + (d.place ? ', ' + d.place : ''))) + '" target="_blank" rel="noopener">Navigate</a>' : '<span class="muted">Where are you staying?</span>') + '</div>' +
-        '</section>';
     }
 
-    // ---- slot cards ----
-    const slotsHtml = SLOTS.map((s, k) => {
+    // ---- the day as one timeline ----
+    const addSlot = cur >= 0 ? SLOTS[cur].key : 'morning';
+    const dotFor = (it, id, slotKey) => '<button class="tl-dot' + (it.star ? ' on' : '') + '" data-action="star" data-slot="' + slotKey + '" data-id="' + esc(id) + '" aria-pressed="' + (it.star ? 'true' : 'false') + '" aria-label="' + (it.star ? 'Remove highlight' : 'Make this the day’s highlight') + '">' + (it.star ? STAR : '<i></i>') + '</button>';
+    const rows = SLOTS.map((s, k) => {
       const items = d[s.key].map(itemObj);
       let tag = '';
       if (isToday) {
@@ -821,11 +816,15 @@
         else if (k === cur + 1) tag = '<span class="tag">Next</span>';
         else if (k < cur) tag = '<span class="tag">Done</span>';
       }
+      const state = (k === cur ? ' current' : '') + (isToday && k < cur ? ' done' : '');
+      if (!items.length) {
+        return '<li class="tl-section tl-empty slot-' + s.key + state + '"><button class="tl-add-slot" data-action="add" data-slot="' + s.key + '"><span class="tl-node"></span><span class="tl-label">' + s.label + '</span><span class="muted small">free</span><span class="grow"></span>' + tag + '<span class="tl-plus" aria-hidden="true">+</span><span class="sr-only">Add to ' + s.label + '</span></button></li>';
+      }
       const list = items.map((it, j) => {
         const id = it.id || String(j);
         const t = itemTime(it);
         if (ui.editing && ui.editing.slot === s.key && ui.editing.id === id) {
-          return '<li><form class="item-form" data-form="edit" data-slot="' + s.key + '" data-id="' + esc(id) + '">' +
+          return '<li class="tl-form"><form class="item-form" data-form="edit" data-slot="' + s.key + '" data-id="' + esc(id) + '">' +
             '<input name="text" value="' + esc(it.text) + '" aria-label="What" required autocomplete="off">' +
             '<div class="row-tw"><input name="time" type="time" value="' + esc(t) + '" aria-label="Time (optional)">' +
             '<span class="geo-wrap"><input name="where" data-geo-search value="' + esc(it.where || '') + '" data-geo="' + esc(it.geo ? JSON.stringify(it.geo) : '') + '" data-geo-name="' + esc(it.geo ? it.where : '') + '" placeholder="Where? (optional)" aria-label="Where" autocomplete="off"></span></div>' +
@@ -833,27 +832,37 @@
             '<div class="actions"><button type="button" class="danger" data-action="item-delete" data-slot="' + s.key + '" data-id="' + esc(id) + '">Delete</button><span class="grow"></span>' +
             '<button type="button" class="ghost" data-action="item-cancel">Cancel</button><button class="primary">Save</button></div></form></li>';
         }
-        return '<li class="item' + (ui.justAdded === id ? ' pop' : '') + '" data-id="' + esc(id) + '">' +
-          '<span class="item-time">' + esc(t) + (t && it.tz ? '<small>' + esc(tzShort(it.tz)) + '</small>' : '') + '</span>' +
+        const c = exp && exp.items[key + '|' + id];
+        return '<li class="item tl-item' + (ui.justAdded === id ? ' pop' : '') + '" data-id="' + esc(id) + '" data-slot="' + s.key + '">' +
+          dotFor(it, id, s.key) +
+          '<span class="item-time">' + (t ? esc(t) + (it.tz ? '<small>' + esc(tzShort(it.tz)) + '</small>' : '') : '<span class="no-time">—</span>') + '</span>' +
           '<div class="item-body"><button class="item-text" data-action="item-edit" data-slot="' + s.key + '" data-id="' + esc(id) + '">' + esc(it.text) + '</button>' +
-          ((it.where || (exp && exp.items[key + '|' + id])) ? '<div class="item-meta">' +
+          ((it.where || c) ? '<div class="item-meta">' +
             (it.where ? '<a class="where" href="' + geoUrl(it.geo, it.where) + '" target="_blank" rel="noopener">' + ICON.pin + '<span>' + esc(it.where) + '</span></a>' : '') +
-            (exp && exp.items[key + '|' + id] ? '<span class="cost-chip" style="--c:' + catOf(exp.items[key + '|' + id].cat).color + '">' + esc(money(exp.items[key + '|' + id].amt, exp.items[key + '|' + id].cur)) + '</span>' : '') +
-            '</div>' : '') + '</div>' +
-          '<button class="star-btn' + (it.star ? ' on' : '') + '" data-action="star" data-slot="' + s.key + '" data-id="' + esc(id) + '" aria-pressed="' + (it.star ? 'true' : 'false') + '" aria-label="Highlight of the day">' + STAR + '</button></li>';
+            (c ? '<span class="cost-chip" style="--c:' + catOf(c.cat).color + '">' + esc(money(c.amt, c.cur)) + '</span>' : '') +
+            '</div>' : '') + '</div></li>';
       }).join('');
-      const adding = ui.adding === s.key
-        ? '<form class="item-form" data-form="add" data-slot="' + s.key + '">' +
-          '<input name="text" placeholder="What are you doing?" aria-label="What" required autocomplete="off">' +
-          '<div class="row-tw"><input name="time" type="time" aria-label="Time (optional)">' +
-          '<span class="geo-wrap"><input name="where" data-geo-search placeholder="Where? (optional)" aria-label="Where" autocomplete="off"></span></div>' +
-          costFields(key, null, '') +
-          '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="add-cancel">Done</button><button class="primary apricot">Add</button></div></form>'
-        : '<button class="add" data-action="add" data-slot="' + s.key + '">' + ICON.plus + '<span>' + (items.length ? 'Add' : 'Free · add something') + '</span></button>';
-      return '<section class="card slot anim slot-' + s.key + (k === cur ? ' current' : '') + (isToday && k < cur ? ' done' : '') + '" style="--i:' + (4 + k) + '">' +
-        '<div class="slot-head"><h2><i></i>' + s.label + '</h2><span class="muted small">' + s.range + '</span><span class="grow"></span>' + tag + '</div>' +
-        (list ? '<ul>' + list + '</ul>' : '') + adding + '</section>';
+      return '<li class="tl-section slot-' + s.key + state + '"><span class="tl-node"></span><span class="tl-label">' + s.label + '</span><span class="muted small">' + s.range + '</span><span class="grow"></span>' + tag + '</li>' + list;
     }).join('');
+    const stayHref = raw.stayUrl ? esc(raw.stayUrl) : raw.stayGeo ? 'https://www.google.com/maps/dir/?api=1&destination=' + raw.stayGeo.lat + ',' + raw.stayGeo.lon : d.stay ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(d.stay + (d.place ? ', ' + d.place : '')) : '';
+    const tonight = ui.editPlace ? '' :
+      '<div class="tonight">' + ICON.moon +
+        '<button class="tonight-text" data-action="place-edit" aria-label="Edit place and stay"><span class="eyebrow-s">Tonight</span><span>' + esc(d.stay || d.place || 'Where are you staying?') + (d.stay && d.place ? '<small> · ' + esc(d.place) + '</small>' : '') + '</span></button>' +
+        (d.stay ? '<a class="nav-link" href="' + stayHref + '" target="_blank" rel="noopener">Navigate</a>' : '<button class="tonight-add" data-action="place-edit">+ Add stay</button>') +
+      '</div>';
+    const addForm = ui.adding
+      ? '<form class="item-form tl-addform" data-form="add" data-slot="' + esc(ui.adding) + '">' +
+        '<div class="slot-pick" role="radiogroup" aria-label="When">' + SLOTS.map((s) => '<label><input type="radio" name="slot" value="' + s.key + '"' + (s.key === ui.adding ? ' checked' : '') + '><span>' + s.label + '</span></label>').join('') + '</div>' +
+        '<input name="text" placeholder="What are you doing?" aria-label="What" required autocomplete="off">' +
+        '<div class="row-tw"><input name="time" type="time" aria-label="Time (optional)">' +
+        '<span class="geo-wrap"><input name="where" data-geo-search placeholder="Where? (optional)" aria-label="Where" autocomplete="off"></span></div>' +
+        costFields(key, null, '') +
+        '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="add-cancel">Done</button><button class="primary apricot">Add</button></div></form>'
+      : '<button class="btn apricot wide tl-add" data-action="add" data-slot="' + addSlot + '">' + ICON.plus + '<span>Add a plan</span></button>';
+    const anyStar = all.some((x) => x.star);
+    const tip = all.length && !anyStar && !localStorage.getItem('indiatrip.tip.star')
+      ? '<div class="tl-tip">' + STAR + '<span>Tap a dot, or hold a plan, to make it the day’s highlight</span><button class="note-x" data-action="tip-close" aria-label="Dismiss tip">×</button></div>' : '';
+    const slotsHtml = '<section class="card timeline anim" style="--i:4" aria-label="The day"><ul class="tl">' + rows + '</ul>' + tonight + addForm + tip + '</section>';
 
     // ---- info notes (don't count as plans) ----
     const notes = raw.notes || [];
@@ -898,7 +907,7 @@
       (spendChip(key) ? '<div class="spend-row anim" style="--i:0">' + spendChip(key) + '</div>' : '') +
       panel +
       '<div class="tiles anim" style="--i:2">' + weatherTile + routeTile + '</div>' +
-      notesHtml + place + slotsHtml + extrasHtml + '<div class="add-row">' + addExtraBtn + addNoteBtn + '</div>' + tomorrow +
+      notesHtml + slotsHtml + place + extrasHtml + '<div class="add-row">' + addExtraBtn + addNoteBtn + '</div>' + tomorrow +
       '<div class="foot">' + syncBadge() + '</div>';
 
     if (d.place) loadWeather(key, d.place, raw.placeGeo);
@@ -1056,6 +1065,7 @@
     fly.style.top = (a.top + a.height / 2 - 14) + 'px';
     document.body.appendChild(fly);
     from.classList.add('on', 'launch');
+    if (from.classList.contains('tl-dot')) from.innerHTML = STAR;
     // The page scrolls to the top while the star travels, so aim for where the panel will be.
     window.scrollTo({ top: 0, behavior: 'smooth' });
     const dx = (b0.left + 28) - (a.left + a.width / 2);
@@ -1067,6 +1077,27 @@
     ], { duration: 800, easing: 'cubic-bezier(0.45, 0, 0.2, 1)' });
     anim.onfinish = () => { fly.remove(); done(); };
   }
+
+  // Hold a plan for half a second to make it the highlight.
+  let press = null, swallowClick = false;
+  app.addEventListener('pointerdown', (e) => {
+    const row = e.target.closest('.tl-item');
+    if (!row || e.target.closest('a, .tl-dot, input, form') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const x = e.clientX, y = e.clientY;
+    row.classList.add('pressing');
+    press = { row, x, y, timer: setTimeout(() => {
+      row.classList.remove('pressing');
+      const dot = row.querySelector('.tl-dot');
+      press = null; swallowClick = true; setTimeout(() => { swallowClick = false; }, 800);
+      if (navigator.vibrate) navigator.vibrate(15);
+      if (dot) dot.click();
+    }, 500) };
+  });
+  const cancelPress = () => { if (press) { clearTimeout(press.timer); press.row.classList.remove('pressing'); press = null; } };
+  app.addEventListener('pointermove', (e) => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) cancelPress(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => app.addEventListener(t, cancelPress));
+  app.addEventListener('click', (e) => { if (swallowClick && !e.target.closest('.tl-dot')) { swallowClick = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  app.addEventListener('contextmenu', (e) => { if (e.target.closest('.tl-item')) e.preventDefault(); });
 
   // ---------- events ----------
   app.addEventListener('click', (e) => {
@@ -1103,8 +1134,10 @@
     }
     if (a === 'add') { ui = blankUi(); ui.adding = b.dataset.slot; return render(); }
     if (a === 'add-cancel' || a === 'item-cancel' || a === 'place-cancel' || a === 'note-cancel') { ui = blankUi(); return render(); }
+    if (a === 'tip-close') { localStorage.setItem('indiatrip.tip.star', '1'); return render(); }
     if (a === 'star') {
       const slot = b.dataset.slot, id = b.dataset.id, turnOn = !b.classList.contains('on');
+      localStorage.setItem('indiatrip.tip.star', '1');
       const apply = () => {
         ui.starPop = turnOn;
         change((dd) => {
@@ -1195,7 +1228,7 @@
     }
     if (kind === 'add') {
       if (!text) return;
-      const slot = f.dataset.slot;
+      const slot = String(fd.get('slot') || f.dataset.slot);
       const item = { id: uid(), text };
       if (time) item.time = time;
       if (where) item.where = where;
