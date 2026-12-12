@@ -14,7 +14,13 @@
         }
       ],
       "afternoon": [],
-      "evening": []
+      "evening": [],
+      "place": "Edakochi",
+      "placeGeo": {
+        "lat": 9.91289,
+        "lon": 76.28275,
+        "label": "Edakochi, Kochi, Kerala, India"
+      }
     },
     "2027-01-02": {
       "morning": [
@@ -24,7 +30,13 @@
         }
       ],
       "afternoon": [],
-      "evening": []
+      "evening": [],
+      "place": "Edakochi",
+      "placeGeo": {
+        "lat": 9.91289,
+        "lon": 76.28275,
+        "label": "Edakochi, Kochi, Kerala, India"
+      }
     },
     "2027-01-03": {
       "morning": [
@@ -34,7 +46,13 @@
         }
       ],
       "afternoon": [],
-      "evening": []
+      "evening": [],
+      "place": "Edakochi",
+      "placeGeo": {
+        "lat": 9.91289,
+        "lon": 76.28275,
+        "label": "Edakochi, Kochi, Kerala, India"
+      }
     },
     "2027-01-04": {
       "place": "Kandy",
@@ -320,7 +338,13 @@
           "id": "7yda7ch",
           "text": "Boating"
         }
-      ]
+      ],
+      "place": "Edakochi",
+      "placeGeo": {
+        "lat": 9.91289,
+        "lon": 76.28275,
+        "label": "Edakochi, Kochi, Kerala, India"
+      }
     },
     "2026-12-26": {
       "morning": [
@@ -337,7 +361,13 @@
           "text": "At Joseph's place",
           "where": "Kodungallur"
         }
-      ]
+      ],
+      "place": "Edakochi",
+      "placeGeo": {
+        "lat": 9.91289,
+        "lon": 76.28275,
+        "label": "Edakochi, Kochi, Kerala, India"
+      }
     },
     "2026-12-16": {
       "morning": [
@@ -392,7 +422,12 @@
         }
       ],
       "evening": [],
-      "place": "Kochi"
+      "place": "Edakochi",
+      "placeGeo": {
+        "lat": 9.91289,
+        "lon": 76.28275,
+        "label": "Edakochi, Kochi, Kerala, India"
+      }
     },
     "2027-01-01": {
       "morning": [],
@@ -402,7 +437,145 @@
           "text": "Shaji maman retirement"
         }
       ],
-      "evening": []
+      "evening": [],
+      "place": "Edakochi",
+      "placeGeo": {
+        "lat": 9.91289,
+        "lon": 76.28275,
+        "label": "Edakochi, Kochi, Kerala, India"
+      }
+    },
+    "2026-12-17": {
+      "morning": [],
+      "afternoon": [],
+      "evening": [],
+      "place": "Edakochi",
+      "placeGeo": {
+        "lat": 9.91289,
+        "lon": 76.28275,
+        "label": "Edakochi, Kochi, Kerala, India"
+      }
+    },
+    "2026-12-18": {
+      "morning": [],
+      "afternoon": [],
+      "evening": [],
+      "place": "Edakochi",
+      "placeGeo": {
+        "lat": 9.91289,
+        "lon": 76.28275,
+        "label": "Edakochi, Kochi, Kerala, India"
+      }
+    },
+    "2026-12-19": {
+      "morning": [],
+      "afternoon": [],
+      "evening": [],
+      "place": "Edakochi",
+      "placeGeo": {
+        "lat": 9.91289,
+        "lon": 76.28275,
+        "label": "Edakochi, Kochi, Kerala, India"
+      }
+    },
+    "2026-12-20": {
+      "morning": [],
+      "afternoon": [],
+      "evening": [],
+      "place": "Edakochi",
+      "placeGeo": {
+        "lat": 9.91289,
+        "lon": 76.28275,
+        "label": "Edakochi, Kochi, Kerala, India"
+      }
+    },
+    "2026-12-21": {
+      "morning": [],
+      "afternoon": [],
+      "evening": [],
+      "place": "Edakochi",
+      "placeGeo": {
+        "lat": 9.91289,
+        "lon": 76.28275,
+        "label": "Edakochi, Kochi, Kerala, India"
+      }
+    },
+    "2026-12-22": {
+      "morning": [],
+      "afternoon": [],
+      "evening": [],
+      "place": "Edakochi",
+      "placeGeo": {
+        "lat": 9.91289,
+        "lon": 76.28275,
+        "label": "Edakochi, Kochi, Kerala, India"
+      }
+    },
+    "2026-12-23": {
+      "morning": [],
+      "afternoon": [],
+      "evening": [],
+      "place": "Edakochi",
+      "placeGeo": {
+        "lat": 9.91289,
+        "lon": 76.28275,
+        "label": "Edakochi, Kochi, Kerala, India"
+      }
+    },
+    "2026-12-24": {
+      "morning": [],
+      "afternoon": [],
+      "evening": [],
+      "place": "Edakochi",
+      "placeGeo": {
+        "lat": 9.91289,
+        "lon": 76.28275,
+        "label": "Edakochi, Kochi, Kerala, India"
+      }
+    },
+    "2026-12-27": {
+      "morning": [],
+      "afternoon": [],
+      "evening": [],
+      "place": "Edakochi",
+      "placeGeo": {
+        "lat": 9.91289,
+        "lon": 76.28275,
+        "label": "Edakochi, Kochi, Kerala, India"
+      }
+    },
+    "2026-12-28": {
+      "morning": [],
+      "afternoon": [],
+      "evening": [],
+      "place": "Edakochi",
+      "placeGeo": {
+        "lat": 9.91289,
+        "lon": 76.28275,
+        "label": "Edakochi, Kochi, Kerala, India"
+      }
+    },
+    "2026-12-29": {
+      "morning": [],
+      "afternoon": [],
+      "evening": [],
+      "place": "Edakochi",
+      "placeGeo": {
+        "lat": 9.91289,
+        "lon": 76.28275,
+        "label": "Edakochi, Kochi, Kerala, India"
+      }
+    },
+    "2026-12-30": {
+      "morning": [],
+      "afternoon": [],
+      "evening": [],
+      "place": "Edakochi",
+      "placeGeo": {
+        "lat": 9.91289,
+        "lon": 76.28275,
+        "label": "Edakochi, Kochi, Kerala, India"
+      }
     }
   }
 }
