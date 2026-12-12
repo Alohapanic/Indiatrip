@@ -7,46 +7,43 @@
   },
   "days": {
     "2026-12-31": {
-      "morning": [
+      "morning": [],
+      "afternoon": [],
+      "evening": [],
+      "place": "Palluruthy",
+      "placeGeo": {
+        "lat": 9.92121,
+        "lon": 76.27406,
+        "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
+      },
+      "stay": "Varmayil",
+      "notes": [
         {
           "id": "s01",
-          "text": "Reminder: Kandy hotel free cancellation ends today. Tell them you'll check in late (~22:00–23:00)"
+          "text": "Kandy hotel free cancellation ends today. Tell them you'll check in late (~22:00–23:00)"
         }
-      ],
-      "afternoon": [],
-      "evening": [],
-      "place": "Palluruthy",
-      "placeGeo": {
-        "lat": 9.92121,
-        "lon": 76.27406,
-        "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
-      },
-      "stay": "Varmayil"
+      ]
     },
     "2027-01-02": {
-      "morning": [
+      "morning": [],
+      "afternoon": [],
+      "evening": [],
+      "place": "Palluruthy",
+      "placeGeo": {
+        "lat": 9.92121,
+        "lon": 76.27406,
+        "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
+      },
+      "stay": "Varmayil",
+      "notes": [
         {
           "id": "s02",
-          "text": "Reminder: last day (approx.) for a 50% refund on the Colombo hotel"
+          "text": "Last day (approx.) for a 50% refund on the Colombo hotel"
         }
-      ],
-      "afternoon": [],
-      "evening": [],
-      "place": "Palluruthy",
-      "placeGeo": {
-        "lat": 9.92121,
-        "lon": 76.27406,
-        "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
-      },
-      "stay": "Varmayil"
+      ]
     },
     "2027-01-03": {
-      "morning": [
-        {
-          "id": "s03",
-          "text": "Reminder: if eta.gov.lk is still down, call SriLankan Airlines to confirm visa on arrival"
-        }
-      ],
+      "morning": [],
       "afternoon": [],
       "evening": [],
       "place": "Palluruthy",
@@ -55,7 +52,13 @@
         "lon": 76.27406,
         "label": "Palluruthy, Edakochi, Kochi, Kerala, India"
       },
-      "stay": "Varmayil"
+      "stay": "Varmayil",
+      "notes": [
+        {
+          "id": "s03",
+          "text": "If eta.gov.lk is still down, call SriLankan Airlines to confirm visa on arrival"
+        }
+      ]
     },
     "2027-01-04": {
       "place": "Kandy",

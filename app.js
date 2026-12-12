@@ -27,6 +27,7 @@
     bed: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="2"/></svg>',
     plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
     gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
     edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>'
   };
 
@@ -41,7 +42,7 @@
 
   const app = document.getElementById('app');
   const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function blankUi() { return { editing: null, adding: null, editPlace: false, justAdded: null }; }
+  function blankUi() { return { editing: null, adding: null, editPlace: false, addingNote: false, justAdded: null }; }
 
   // ---------- helpers ----------
   function esc(s) {
@@ -199,7 +200,7 @@
           await ghPut(latest.data, latest.sha, message);
           data = latest.data;
           syncState = 'saved';
-          if (!ui.adding && !ui.editing && !ui.editPlace) render(); else updateSync();
+          if (!ui.adding && !ui.editing && !ui.editPlace && !ui.addingNote) render(); else updateSync();
           return;
         } catch (e) {
           if ((e.status === 409 || e.status === 422) && attempt < 2) continue;
@@ -279,7 +280,7 @@
       const isToday = k === now.date;
       const vt = k === lastKey ? ' style="view-transition-name:daytitle"' : '';
       cells += '<a class="cell anim' + (isToday ? ' today' : '') + '" ' + delay + ' href="#/day/' + k + '" data-key="' + k + '" aria-label="' + esc(label(k).wd + ' ' + label(k).date + ' ' + label(k).mon + (dd.place ? ', ' + dd.place : '') + ', ' + cnt + ' plans') + '">' +
-        '<span class="cell-top"><span class="cell-date"' + vt + '>' + esc(lb) + '</span>' + (isToday ? FLOWER : '') + '</span>' +
+        '<span class="cell-top"><span class="cell-date"' + vt + '>' + esc(lb) + '</span>' + (isToday ? FLOWER : (data.days[k] && data.days[k].notes && data.days[k].notes.length ? '<span class="note-dot" title="Has an info note"></span>' : '')) + '</span>' +
         '<span class="cell-place" style="color:' + colorFor(dd.place, cmap) + '">' + esc(placeCode(dd.place)) + '</span>' +
         SLOTS.map((s, j) => '<span class="bar" style="background:' + heat(dd[s.key].length) + ';--j:' + j + '"></span>').join('') +
         '<span class="cityline" style="background:' + (dd.place ? colorFor(dd.place, cmap) : 'transparent') + '"></span>' +
@@ -524,6 +525,17 @@
         (list ? '<ul>' + list + '</ul>' : '') + adding + '</section>';
     }).join('');
 
+    // ---- info notes (don't count as plans) ----
+    const notes = raw.notes || [];
+    const noteForm = '<form class="note-form" data-form="note"><input name="text" placeholder="e.g. Free cancellation ends today" aria-label="Info note" required autocomplete="off">' +
+      '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="note-cancel">Cancel</button><button class="primary">Add note</button></div></form>';
+    const notesHtml = (notes.length || ui.addingNote)
+      ? '<section class="notes anim" style="--i:3" aria-label="Info notes">' +
+        notes.map((n) => '<div class="note">' + ICON.info + '<span>' + esc(n.text) + '</span><button class="note-x" data-action="note-delete" data-id="' + esc(n.id) + '" aria-label="Remove note">×</button></div>').join('') +
+        (ui.addingNote ? noteForm : '') + '</section>'
+      : '';
+    const addNoteBtn = ui.addingNote ? '' : '<button class="add-note" data-action="note-add">' + ICON.info + '<span>Add an info note</span></button>';
+
     // ---- tomorrow ----
     let tomorrow = '';
     if (i < days.length - 1) {
@@ -545,11 +557,11 @@
       '</header>' +
       panel +
       '<div class="tiles anim" style="--i:2">' + weatherTile + routeTile + '</div>' +
-      place + slotsHtml + tomorrow +
+      notesHtml + place + slotsHtml + addNoteBtn + tomorrow +
       '<div class="foot">' + syncBadge() + '</div>';
 
     if (d.place) loadWeather(key, d.place, raw.placeGeo);
-    const focus = app.querySelector('form[data-form="add"] [name="text"], form[data-form="edit"] [name="text"], form[data-form="place"] [name="place"]');
+    const focus = app.querySelector('form[data-form="add"] [name="text"], form[data-form="edit"] [name="text"], form[data-form="place"] [name="place"], form[data-form="note"] [name="text"]');
     if (focus) focus.focus({ preventScroll: !ui.editPlace && !ui.adding && !ui.editing });
   }
 
@@ -725,7 +737,13 @@
       return;
     }
     if (a === 'add') { ui = blankUi(); ui.adding = b.dataset.slot; return render(); }
-    if (a === 'add-cancel' || a === 'item-cancel' || a === 'place-cancel') { ui = blankUi(); return render(); }
+    if (a === 'add-cancel' || a === 'item-cancel' || a === 'place-cancel' || a === 'note-cancel') { ui = blankUi(); return render(); }
+    if (a === 'note-add') { ui = blankUi(); ui.addingNote = true; return render(); }
+    if (a === 'note-delete') {
+      const id = b.dataset.id;
+      change((dd) => { const dday = ensureDay(dd, key); dday.notes = (dday.notes || []).filter((n) => n.id !== id); if (!dday.notes.length) delete dday.notes; }, 'Remove note on ' + key);
+      return;
+    }
     if (a === 'item-edit') { ui = blankUi(); ui.editing = { slot: b.dataset.slot, id: b.dataset.id }; return render(); }
     if (a === 'place-edit') { ui = blankUi(); ui.editPlace = true; return render(); }
     if (a === 'item-delete') {
@@ -754,6 +772,13 @@
     const time = String(fd.get('time') || '').trim();
     const whereGeo = readGeo(f.elements.where);
     const kind = f.dataset.form;
+    if (kind === 'note') {
+      if (!text) return;
+      const note = { id: uid(), text };
+      ui.addingNote = false;
+      change((dd) => { const dday = ensureDay(dd, key); (dday.notes = dday.notes || []).push(Object.assign({}, note)); }, 'Add note on ' + key);
+      return;
+    }
     if (kind === 'add') {
       if (!text) return;
       const slot = f.dataset.slot;
@@ -808,7 +833,7 @@
   });
 
   app.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && (ui.adding || ui.editing || ui.editPlace)) { ui = blankUi(); render(); }
+    if (e.key === 'Escape' && (ui.adding || ui.editing || ui.editPlace || ui.addingNote)) { ui = blankUi(); render(); }
   });
 
   // Swipe left / right on a day to move between days.
@@ -904,7 +929,7 @@
     navDir = '';
   });
   // Refresh "now" (sun position, today highlight) every minute when idle.
-  setInterval(() => { if (!ui.adding && !ui.editing && !ui.editPlace && !dlg.open && !document.hidden) render(); }, 60000);
+  setInterval(() => { if (!ui.adding && !ui.editing && !ui.editPlace && !ui.addingNote && !dlg.open && !document.hidden) render(); }, 60000);
 
   loadData().then((d) => { data = d; if (!syncState) syncState = hasGitHub() ? 'saved' : ''; render({ enter: true }); })
     .catch((e) => { app.innerHTML = '<p class="loading">' + esc(e.message) + '</p>'; });
