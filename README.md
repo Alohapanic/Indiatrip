@@ -3,7 +3,9 @@
 A small one-page trip planner. It is plain HTML, CSS and JavaScript with no build step, made to be hosted on GitHub Pages.
 
 - **Overview: heatmap.** A Sunday-first week grid. Each day has 3 bars (morning, afternoon, evening) that get darker as you add plans. The coloured line and code (e.g. `KOC`) show the city. Today is outlined in orange.
-- **Day: sun dial.** Tap a day to open it. The sun (or moon) follows the time in India. The page colours change through the day, and the slots are tagged *Now / Next / Done*.
+- **Day: timeline.** Tap a day to open it. An *Up next* panel counts down to the next plan (with a boarding pass on flight days), then weather and route tiles, and the day as one timeline (Morning / Afternoon / Evening) ending in *Tonight*. Tap a plan's dot or hold it to make it the day's ★ highlight.
+
+Developer notes for continuing the work are in [`CLAUDE.md`](CLAUDE.md); run `node tests/smoke.js` against a local server before pushing.
 - **Location details.** Each day has a **place** (city) and where you are **staying**. Each item can have an optional **where**. They all open in Google Maps. When you set a place, tick *"Use the same place for the following empty days"* to fill it forward.
 
 ## Data
