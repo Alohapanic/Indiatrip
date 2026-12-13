@@ -70,3 +70,7 @@ The site is a Progressive Web App: icon files live in `icons/` (master `icon.svg
 
 - **iPhone (Safari):** Share → **Add to Home Screen**.
 - **Android (Chrome):** menu ⋮ → **Install app** (or **Add to Home screen**).
+
+## Sharing view-only
+
+Send family **https://alohapanic.github.io/Indiatrip/?view**. It shows the plan with all editing, stars and expenses hidden, always loads the latest `trip.json`, and is remembered on that device (an installed app stays view-only). `?edit` switches a device back.

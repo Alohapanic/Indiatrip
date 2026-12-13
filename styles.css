@@ -619,3 +619,12 @@ select { width: 100%; min-height: 46px; padding: 8px 12px; border-radius: 14px; 
 .day-big { font-family: var(--display); font-weight: 400; font-size: 54px; line-height: 0.92; letter-spacing: 0.02em; text-transform: uppercase; margin: 0; }
 .day-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; font-size: 13px; color: var(--muted); min-height: 30px; }
 .day-meta .spend-chip { margin-top: 0; min-height: 30px; padding: 0 11px; }
+
+/* ---------- view-only mode (?view) ---------- */
+.viewonly .add, .viewonly .tl-add, .viewonly .tl-plus, .viewonly .add-row, .viewonly .tonight-add,
+.viewonly .note-x, .viewonly .tl-tip, .viewonly .spend-chip, .viewonly .spend-link, .viewonly .spend-row,
+.viewonly .add-note, .viewonly .copy + .copy { display: none !important; }
+.viewonly .tl-dot, .viewonly .tl-add-slot, .viewonly .item-text, .viewonly .tonight-text, .viewonly .tile.empty { pointer-events: none; cursor: default; }
+.viewonly .tl-dot:not(.on) i { transform: none; }
+.viewonly .tl-item { -webkit-user-select: text; user-select: text; }
+.view-badge { cursor: default; }

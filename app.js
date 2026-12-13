@@ -45,6 +45,13 @@
   let navDir = '';          // 'next' | 'prev' when stepping between days
 
   const app = document.getElementById('app');
+  // View-only mode for family: open the site with ?view (remembered on that device,
+  // so an installed app stays view-only). ?edit switches back.
+  const qs = new URLSearchParams(location.search);
+  if (qs.has('view')) localStorage.setItem('indiatrip.view', '1');
+  if (qs.has('edit')) localStorage.removeItem('indiatrip.view');
+  const VIEW = localStorage.getItem('indiatrip.view') === '1';
+  if (VIEW) document.documentElement.classList.add('viewonly');
   const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function blankUi() { return { editing: null, adding: null, editPlace: false, addingNote: false, addingExtra: false, justAdded: null, starPop: false, passError: '' }; }
 
@@ -172,6 +179,11 @@
   }
 
   async function loadData() {
+    if (VIEW) {
+      const res = await fetch('trip.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) throw new Error('Could not load trip.json');
+      return res.json();
+    }
     if (hasGitHub()) {
       try { const r = await ghGet(); syncState = 'saved'; return r.data; }
       catch (e) { lastError = e.status === 401 ? 'GitHub token rejected' : 'Couldn’t reach GitHub'; syncState = 'error'; }
@@ -310,6 +322,7 @@
     return { items: o.items || {}, extras: o.extras || {}, inboxPriv: o.inboxPriv || null };
   }
   async function openVault() {
+    if (VIEW) { exp = null; expState = 'none'; return; }
     const pass = localStorage.getItem(PASS_KEY);
     if (!data.vault) { exp = pass ? emptyExp() : null; expState = pass ? 'open' : 'none'; return; }
     if (!pass) { exp = null; expState = 'locked'; return; }
@@ -632,6 +645,7 @@
 
   // ---------- rendering ----------
   function syncBadge() {
+    if (VIEW) return '<span class="sync local view-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>View only</span></span>';
     const map = {
       saving: ['Saving…', 'saving'],
       saved: ['Saved', 'ok'],
@@ -652,6 +666,7 @@
     const enter = !!(opts && opts.enter) && !reducedMotion();
     const r = route();
     app.classList.toggle('enter', enter);
+    if (VIEW && (r.view === 'spend' || r.view === 'import')) { location.hash = '#/'; return; }
     if (r.view === 'day') renderDay(r.key, enter); else if (r.view === 'spend') renderSpend(enter); else if (r.view === 'import') renderImport(r.payload); else renderOverview(enter);
     ui.justAdded = null;
     ui.starPop = false;
@@ -1186,6 +1201,7 @@
   // Hold a plan for half a second to make it the highlight.
   let press = null, swallowClick = false;
   app.addEventListener('pointerdown', (e) => {
+    if (VIEW) return;
     const row = e.target.closest('.tl-item');
     if (!row || e.target.closest('a, .tl-dot, input, form') || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const x = e.clientX, y = e.clientY;
@@ -1232,6 +1248,7 @@
     const b = e.target.closest('[data-action]');
     if (!b) return;
     const a = b.dataset.action;
+    if (VIEW && a !== 'copy') return;
     const key = route().key;
     if (a === 'settings') return openSettings();
     if (a === 'copy') {
@@ -1512,6 +1529,12 @@
     }
     navDir = '';
   });
+  if (VIEW) {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      fetch('trip.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((d) => { if (d) { data = d; render(); } }).catch(() => {});
+    });
+  }
   // Refresh "now" (sun position, today highlight) every minute when idle.
   setInterval(() => { if (idle() && !dlg.open && !document.hidden) render(); }, 60000);
 
