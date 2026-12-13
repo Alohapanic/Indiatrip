@@ -898,6 +898,7 @@
       place = '<form class="card place-card" data-form="place">' +
         '<label>Place / city<span class="geo-wrap"><input name="place" data-geo-search value="' + esc(d.place) + '" data-geo="' + esc(raw.placeGeo ? JSON.stringify(raw.placeGeo) : '') + '" data-geo-name="' + esc(raw.placeGeo ? d.place : '') + '" placeholder="Search a town or area, e.g. Kodungallur" autocomplete="off"></span></label>' +
         '<label>Staying at<span class="geo-wrap"><input name="stay" data-geo-search value="' + esc(d.stay) + '" data-geo="' + esc(raw.stayGeo ? JSON.stringify(raw.stayGeo) : '') + '" data-geo-name="' + esc(raw.stayGeo ? d.stay : '') + '" placeholder="Search a hotel or address" autocomplete="off"></span></label>' +
+        '<label>Place map link (optional)<input name="placeUrl" type="url" inputmode="url" value="' + esc(raw.placeUrl || '') + '" placeholder="Paste a Google Maps link" autocomplete="off"></label>' +
         '<label>Stay map link (optional)<input name="stayUrl" type="url" inputmode="url" value="' + esc(raw.stayUrl || '') + '" placeholder="Paste a Google Maps link" autocomplete="off"></label>' +
         '<label class="check"><input type="checkbox" name="forward"> Use the same place for the following empty days</label>' +
         '<div class="actions"><span class="hint-s">Pick from the list to pin the exact spot on the map</span><span class="grow"></span><button type="button" class="ghost" data-action="place-cancel">Cancel</button><button class="primary">Save</button></div>' +
@@ -947,7 +948,9 @@
     const tonight = ui.editPlace ? '' :
       '<div class="tonight">' + ICON.moon +
         '<button class="tonight-text" data-action="place-edit" aria-label="Edit place and stay"><span class="eyebrow-s">Tonight</span><span>' + esc(d.stay || d.place || 'Where are you staying?') + (d.stay && d.place ? '<small> · ' + esc(d.place) + '</small>' : '') + '</span></button>' +
-        (d.stay ? '<a class="nav-link" href="' + stayHref + '" target="_blank" rel="noopener">Navigate</a>' : '<button class="tonight-add" data-action="place-edit">+ Add stay</button>') +
+        (d.stay ? '<a class="nav-link" href="' + stayHref + '" target="_blank" rel="noopener">Navigate</a>'
+          : raw.placeUrl ? '<a class="nav-link" href="' + esc(raw.placeUrl) + '" target="_blank" rel="noopener">Navigate</a>'
+          : '<button class="tonight-add" data-action="place-edit">+ Add stay</button>') +
       '</div>';
     const addForm = ui.adding
       ? '<form class="item-form tl-addform" data-form="add" data-slot="' + esc(ui.adding) + '">' +
@@ -1383,7 +1386,10 @@
       const forward = !!fd.get('forward');
       const placeGeo = readGeo(f.elements.place), stayGeo = readGeo(f.elements.stay);
       const stayUrlV = String(fd.get('stayUrl') || '').trim();
-      const stayUrl = /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|(www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)\//i.test(stayUrlV) ? stayUrlV : '';
+      const MAPS_LINK = /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|(www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)\//i;
+      const stayUrl = MAPS_LINK.test(stayUrlV) ? stayUrlV : '';
+      const placeUrlV = String(fd.get('placeUrl') || '').trim();
+      const placeUrl = MAPS_LINK.test(placeUrlV) ? placeUrlV : '';
       const prevPlace = day(key).place, prevStay = day(key).stay;
       const days = tripDays();
       ui.editPlace = false;
@@ -1395,6 +1401,7 @@
           if (stayV) d.stay = stayV; else delete d.stay;
           if (stayV && stayGeo) d.stayGeo = stayGeo; else if (!stayV || stayV !== prevStay) delete d.stayGeo;
           if (stayV && stayUrl) d.stayUrl = stayUrl; else delete d.stayUrl;
+          if (placeV && placeUrl) d.placeUrl = placeUrl; else delete d.placeUrl;
         };
         apply(key);
         if (forward) {
