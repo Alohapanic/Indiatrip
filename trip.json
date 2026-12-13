@@ -524,13 +524,8 @@
       "afternoon": [
         {
           "id": "vk19b",
-          "text": "Visakh: lunch in Alappuzha",
-          "where": "Alappuzha",
-          "geo": {
-            "lat": 9.4981,
-            "lon": 76.3388,
-            "label": "Alappuzha, Kerala, India"
-          },
+          "text": "Lunch at Kumarakom Lake Resort · Multi Cuisine restaurant (booked)",
+          "where": "Kumarakom Lake Resort, Kumarakom",
           "star": true
         },
         {
