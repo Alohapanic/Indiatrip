@@ -729,7 +729,7 @@
     app.innerHTML =
       '<header class="hero anim" style="--i:0">' +
         '<div class="hero-arch" aria-hidden="true">' + FLOWER + '</div>' +
-        '<div class="topline"><span class="eyebrow">' + esc(s0.date + ' ' + s0.mon + ' – ' + s1.date + ' ' + s1.mon + ' ' + s1.year) + '</span>' + syncBadge() + '</div>' +
+        '<div class="topline"><span class="eyebrow">' + esc(s0.date + ' ' + s0.mon + ' – ' + s1.date + ' ' + s1.mon + ' ' + s1.year) + '</span></div>' +
         '<h1>' + esc(data.trip.title || 'Trip') + '</h1>' +
         '<div class="hero-stat">' + statusHtml + '</div>' +
         '<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct) + '"><span style="width:' + pct.toFixed(1) + '%"></span></div>' +
@@ -747,7 +747,8 @@
         '<div class="card-title">Whole trip at a glance</div>' +
         '<div class="strip"><div class="strip-labels"><span>M</span><span>A</span><span>E</span></div><div class="strip-cols">' + strip + '</div></div>' +
         '<div class="chips">' + legendCities + '</div>' +
-      '</section>';
+      '</section>' +
+      '<div class="foot">' + syncBadge() + '</div>';
 
     if (enter) countUp();
   }
