@@ -521,15 +521,15 @@
             "lon": 76.3388,
             "label": "Alappuzha, Kerala, India"
           },
-          "time": "10:00",
-          "star": true
+          "time": "10:00"
         }
       ],
       "afternoon": [
         {
           "id": "vk19b",
           "text": "Lunch at Kumarakom Lake Resort",
-          "where": "Kumarakom Lake Resort, Kumarakom"
+          "where": "Kumarakom Lake Resort, Kumarakom",
+          "star": true
         },
         {
           "id": "vk19c",
