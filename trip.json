@@ -51,7 +51,14 @@
     "2027-01-03": {
       "morning": [],
       "afternoon": [],
-      "evening": [],
+      "evening": [
+        {
+          "id": "jhb6ntw",
+          "text": "Gurukrupa meeting",
+          "time": "19:00",
+          "where": "Varmayil"
+        }
+      ],
       "place": "Palluruthy",
       "placeGeo": {
         "lat": 9.92121,
