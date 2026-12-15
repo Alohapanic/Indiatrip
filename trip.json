@@ -457,6 +457,12 @@
             "arr": "15:15",
             "from": "CMB"
           }
+        },
+        {
+          "id": "fl16e",
+          "text": "Land at Kochi airport T3 · 15:15",
+          "time": "15:15",
+          "where": "Cochin International Airport Terminal 3"
         }
       ],
       "evening": [],
