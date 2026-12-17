@@ -514,7 +514,12 @@
     "2026-12-18": {
       "morning": [],
       "afternoon": [],
-      "evening": [],
+      "evening": [
+        {
+          "id": "2nfphyt",
+          "text": "Seema Ammayi visiting"
+        }
+      ],
       "place": "Edakochi",
       "placeGeo": {
         "lat": 9.91289,
