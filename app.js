@@ -526,7 +526,8 @@
       '<select name="cat" aria-label="Category">' + CATS.map((c) => '<option value="' + c.key + '"' + (c.key === cat ? ' selected' : '') + '>' + esc(c.label) + '</option>').join('') + '</select>';
   }
   function readCost(fd) {
-    const amt = parseFloat(String(fd.get('amt') || '').replace(/[, ]/g, ''));
+    const t = String(fd.get('amt') || '').replace(/^\s*(A\$|AU\$|\$|₹|Rs\.?|LKR|INR|AUD)\s*/i, '').replace(/[, ]/g, '');
+    const amt = /^\d*\.?\d+$/.test(t) ? parseFloat(t) : NaN;
     if (!(amt > 0)) return null;
     let cat = String(fd.get('cat') || 'other');
     if (cat === 'other' && fd.get('text')) cat = guessCat(fd.get('text'));

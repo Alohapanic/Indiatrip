@@ -71,7 +71,8 @@ async function connect(page) {
 
   console.log('Editing (this device only)');
   {
-    const { ctx, page } = await newPage(browser);
+    // Fixed clock before the trip, so the panel shows the highlight rather than "Up next".
+    const { ctx, page } = await newPage(browser, { time: '2026-12-01T03:30:00Z' });
     await page.goto(BASE + '?edit#/day/2026-12-20');
     await page.waitForSelector('.timeline');
     await page.click('.tl-add');

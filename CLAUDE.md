@@ -25,7 +25,7 @@ The owner edits on their phone (installed as a PWA) with a GitHub token, and tal
 1. Work on branch `claude/<topic>`; commit with a clear message.
 2. `git fetch origin main && git merge --no-edit origin/main` (the phone may have pushed edits).
 3. Push the branch, then push it to `main`: `git push origin <branch> && git push origin <branch>:main`. The owner approved pushing to `main`, and Pages deploys from it in about a minute.
-4. **When `styles.css` or `app.js` changes, bump `?v=N` in `index.html`** for both files (currently `v=28`), or phones keep the cached copy.
+4. **When `styles.css` or `app.js` changes, bump `?v=N` in `index.html`** for both files (currently `v=29`), or phones keep the cached copy.
 5. Deploy status: `gh api "repos/alohapanic/indiatrip/actions/runs?per_page=1"`. The sandbox can't open github.io, so check via the API.
 
 ## Data model (`trip.json`)
@@ -102,6 +102,8 @@ node tests/smoke.js                       # needs Playwright (preinstalled in Cl
 ```
 
 `tests/smoke.js` checks: overview, the day timeline, starring (tap and long-press), adding a plan with the slot picker, the two-tap delete, expenses setup and a cost (no plaintext saved), the letterbox round trip, the GitHub save with a 409 retry, the "Not saved" alert, and view-only mode. Run it before pushing app changes.
+
+`tests/spend-qa.js` seeds known costs (every currency, travel days, flights, pre-trip) through the letterbox and checks every Spend figure (totals, counts, averages, each day, running total, categories, Where it went, biggest spends, flights only in Whole trip) against values it computes independently. Run it after any change to expenses or the Spend page.
 
 ## Open items / ideas not done yet
 
