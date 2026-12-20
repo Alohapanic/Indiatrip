@@ -657,7 +657,12 @@
     "2026-12-28": {
       "morning": [],
       "afternoon": [],
-      "evening": [],
+      "evening": [
+        {
+          "id": "68napez",
+          "text": "Movie night"
+        }
+      ],
       "place": "Palluruthy",
       "placeGeo": {
         "lat": 9.92121,
