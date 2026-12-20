@@ -25,7 +25,7 @@ The owner edits on their phone (installed as a PWA) with a GitHub token, and tal
 1. Work on branch `claude/<topic>`; commit with a clear message.
 2. `git fetch origin main && git merge --no-edit origin/main` (the phone may have pushed edits).
 3. Push the branch, then push it to `main`: `git push origin <branch> && git push origin <branch>:main`. The owner approved pushing to `main`, and Pages deploys from it in about a minute.
-4. **When `styles.css` or `app.js` changes, bump `?v=N` in `index.html`** for both files (currently `v=23`), or phones keep the cached copy.
+4. **When `styles.css` or `app.js` changes, bump `?v=N` in `index.html`** for both files (currently `v=24`), or phones keep the cached copy.
 5. Deploy status: `gh api "repos/alohapanic/indiatrip/actions/runs?per_page=1"`. The sandbox can't open github.io, so check via the API.
 
 ## Data model (`trip.json`)
@@ -61,7 +61,7 @@ Item extras:
 - Stored only in `vault`: AES-GCM with a key from the family passphrase (PBKDF2-SHA256, 200k iterations). The repo is **public**, so **never put amounts in plaintext** in `trip.json`, commit messages or anywhere else in the repo.
 - Decrypted shape: `{ items: { "YYYY-MM-DD|itemId": { amt, cur, cat } }, extras: { "YYYY-MM-DD" | "pre": [ { id, text, amt, cur, cat } ] }, inboxPriv }`. `pre` holds purchases made before the trip.
 - Currencies: `INR`, `AUD`, `LKR` only (home/totals currency AUD). Convert USD yourself and say which rate you used; the owner's notes imply about 1 USD = A$1.44.
-- Categories: `food`, `transport`, `stay`, `activities`, `shopping`, `gifts`, `sweets`, `other`.
+- Categories: `food`, `transport`, `stay`, `activities`, `shopping`, `gifts`, `sweets`, `health`, `other`.
 - Claude does not know the passphrase and must not ask for it. **To add costs, use the letterbox:**
   ```sh
   # costs.json: [{ "k": "2026-12-16|fl16b", "amt": 3853.85, "cur": "AUD", "cat": "transport" },
