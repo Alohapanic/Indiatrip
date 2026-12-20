@@ -571,6 +571,22 @@
   function countryOf(k) { const c = curFor(k); return c === 'LKR' ? 'lk' : c === 'AUD' ? 'home' : 'in'; }
   function inCur(amt, cur, to) { if (cur === to) return amt; const h = toHome(amt, cur); return to === HOME ? h : h * (rates()[to] || 1); }
   function isFlight(x) { return !!x.flight || /^\s*flights?\b/i.test(x.text || ''); }
+  // A day that starts or ends at home (place in Australia, or a flight to or from Melbourne).
+  function touchesHome(k) {
+    if (k === 'pre' || countryOf(k) === 'home') return true;
+    const d = day(k);
+    const home = (c) => /^(MEL|AVV)$/i.test(String(c || '').trim());
+    return SLOTS.some((s) => d[s.key].some((it) => { const f = it && it.flight; return !!f && (home(f.from) || home(f.to)); }));
+  }
+  // Where a spend happened: rupees in India, Sri Lankan rupees in Sri Lanka, flights on their own,
+  // and A$ in the day's country, except on days at home or flying from/to home (airport spends).
+  function spendCountry(x, k) {
+    if (isFlight(x)) return 'fl';
+    if (x.cur === 'INR') return 'in';
+    if (x.cur === 'LKR') return 'lk';
+    return touchesHome(k) ? 'home' : countryOf(k);
+  }
+  const PLACE_LABEL = { in: 'India', lk: 'Sri Lanka', home: 'Australia', fl: 'Flights' };
   function rangeLabel(keys) {
     if (!keys.length) return '';
     const a = label(keys[0]), b = label(keys[keys.length - 1]);
@@ -594,7 +610,7 @@
     const sym = CURS[vCur].sym.trim();
     const rows = keys.map((k) => {
       const c = dayCosts(k);
-      const plain = c.filter((x) => !isFlight(x)), fl = c.filter(isFlight);
+      const plain = c.filter((x) => (sel === 'all' ? !isFlight(x) : spendCountry(x, k) === sel)), fl = c.filter(isFlight);
       return { k, v: plain.reduce((a, x) => a + inCur(x.amt, x.cur, vCur), 0), fl: fl.reduce((a, x) => a + inCur(x.amt, x.cur, vCur), 0), n: plain.length };
     });
     const today = nowInTrip().date;
@@ -675,7 +691,9 @@
       '<span class="top-text">' + esc(x.text) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span><b>' + esc(money(x.amt, x.cur)) + '</b></a>';
     let body = '';
     if (tab === 'day') {
-      const items = dayCosts(pick).map((x) => Object.assign({ key: pick }, x)).sort((a, b) => toHome(b.amt, b.cur) - toHome(a.amt, a.cur));
+      const every = dayCosts(pick).map((x) => Object.assign({ key: pick }, x)).sort((a, b) => toHome(b.amt, b.cur) - toHome(a.amt, a.cur));
+      const items = every.filter((x) => sel === 'all' || spendCountry(x, pick) === sel);
+      const others = every.filter((x) => items.indexOf(x) < 0);
       const plain = items.filter((x) => !isFlight(x)), fl = items.filter(isFlight);
       const dayTot = plain.reduce((a, x) => a + conv(x), 0), flTot = fl.reduce((a, x) => a + conv(x), 0);
       const sub = (plain.length ? plain.length + (plain.length === 1 ? ' spend' : ' spends') : pick > today ? 'Nothing yet' : 'Nothing spent') +
@@ -684,8 +702,9 @@
       const lim = spendUi.all ? items.length : 5;
       body = '<div class="sp-read" aria-live="polite"><div><b class="sp-date">' + esc(keyLabel(pick)) + '</b><small>' + esc(sub) + '</small></div><b class="sp-amt">' + esc(money(Math.round(dayTot), vCur)) + '</b></div>' +
         (plain.length ? catBar(plain) : '') +
-        (items.length ? '<div class="sp-list">' + items.slice(0, lim).map((x) => row(x, isFlight(x) ? 'Flight · kept out of the chart' : '')).join('') + '</div>'
-          : '<p class="muted sp-empty">' + (pick > today ? 'Nothing recorded for this day yet.' : 'Nothing spent this day.') + '</p>') +
+        (items.length ? '<div class="sp-list">' + items.slice(0, lim).map((x) => row(x, isFlight(x) ? 'Flight · kept out of the chart' : sel === 'all' && spendCountry(x, pick) !== countryOf(pick) ? PLACE_LABEL[spendCountry(x, pick)] : '')).join('') + '</div>'
+          : '<p class="muted sp-empty">' + (pick > today ? 'Nothing recorded for this day yet.' : others.length ? 'Nothing spent in ' + COUNTRY[sel].label + ' this day.' : 'Nothing spent this day.') + '</p>') +
+        (others.length ? '<div class="card-title sp-sub">Also this day</div><div class="sp-list sp-others">' + others.map((x) => row(x, isFlight(x) ? 'Flight' : 'In ' + PLACE_LABEL[spendCountry(x, pick)])).join('') + '</div>' : '') +
         '<div class="sp-more">' + (items.length > lim ? '<button class="link" data-action="spend-all">Show all ' + items.length + '</button>' : '') + '<a href="#/day/' + pick + '">Open day</a></div>';
     } else {
       const plain = all.filter((x) => !isFlight(x)), fl = all.filter(isFlight);
@@ -694,11 +713,19 @@
         .filter((c) => c.n).sort((a, b) => b.v - a.v);
       const maxCat = cats.length ? cats[0].v : 1;
       const top = plain.slice().sort((a, b) => toHome(b.amt, b.cur) - toHome(a.amt, a.cur)).slice(0, 5);
-      body = (cats.length ? cats.map((c, n) => '<div class="cat-row">' +
+      body = (sel === 'all' ? (() => {
+          const m = {};
+          all.forEach((x) => { const b = x.key === 'pre' ? 'pre' : spendCountry(x, x.key); m[b] = (m[b] || 0) + conv(x); });
+          const tot = Object.values(m).reduce((a, b) => a + b, 0) || 1;
+          const names = { in: 'India', lk: 'Sri Lanka', home: 'Australia (airports)', fl: 'Flights', pre: 'Before the trip' };
+          return '<div class="card-title sp-sub0">Where it went</div><div class="sp-where">' + ['in', 'lk', 'home', 'fl', 'pre'].filter((b) => m[b]).map((b) =>
+            '<div>' + (b === 'fl' ? '<i class="sp-pl">' + ICON.plane + '</i>' : '<i style="background:' + (COUNTRY[b] ? 'rgb(' + COUNTRY[b].rgb + ')' : b === 'pre' ? '#C9733F' : 'var(--apricot)') + '"></i>') +
+            '<span>' + esc(names[b]) + '</span><b>' + esc(money(Math.round(m[b]), vCur)) + '</b><small>' + Math.round(m[b] / tot * 100) + '%</small></div>').join('') + '</div>';
+        })() : '') + (cats.length ? '<div class="card-title sp-sub">By category' + (flTot ? ', without flights' : '') + '</div>' : '') + (cats.length ? cats.map((c, n) => '<div class="cat-row">' +
           '<div class="cat-top"><span><i style="background:' + c.color + '"></i>' + esc(c.label) + '</span><b>' + esc(money(Math.round(c.v), vCur)) + '</b><span class="muted small">' + Math.round((c.v / (pTot || 1)) * 100) + '%</span></div>' +
           '<div class="cat-bar"><span style="width:' + Math.max(3, (c.v / maxCat) * 100).toFixed(1) + '%;background:' + c.color + ';--j:' + n + '"></span></div></div>').join('')
           : '<p class="muted sp-empty">Add a cost to any plan, or use “Add an expense” on a day.</p>') +
-        (flTot ? '<div class="sp-note"><i>' + ICON.plane + '</i><span>Flights <em>kept apart</em></span><b>' + esc(money(Math.round(flTot), vCur)) + '</b></div>' : '') +
+
         (top.length ? '<div class="card-title sp-sub">Biggest in ' + esc(sel === 'all' ? 'the trip' : COUNTRY[sel].label) + '</div><div class="sp-list">' +
           top.map((x) => row(x, keyLabel(x.key) + ' · ' + catOf(x.cat).label)).join('') + '</div>' : '');
     }
@@ -741,9 +768,9 @@
     const present = ['in', 'lk'].filter((c) => days.some((k) => ctry[k] === c));
     const sel = spendUi.sel !== 'all' && present.indexOf(spendUi.sel) >= 0 ? spendUi.sel : 'all';
     const vCur = sel === 'all' ? HOME : COUNTRY[sel].cur;
-    const vDays = days.filter((k) => sel === 'all' || ctry[k] === sel);
+    const vDays = days.filter((k) => sel === 'all' || ctry[k] === sel || dayCosts(k).some((x) => spendCountry(x, k) === sel));
     const all = [];
-    (sel === 'all' ? ['pre'] : []).concat(vDays).forEach((k) => dayCosts(k).forEach((x) => all.push(Object.assign({ key: k }, x))));
+    (sel === 'all' ? ['pre'] : []).concat(vDays).forEach((k) => dayCosts(k).forEach((x) => { if (sel === 'all' || spendCountry(x, k) === sel) all.push(Object.assign({ key: k }, x)); }));
     const conv = (x) => inCur(x.amt, x.cur, vCur);
     const pre = (exp.extras.pre || []);
     const preForm = '<form class="item-form" data-form="extra" data-day="pre"><input name="text" placeholder="What did you buy? e.g. Gifts at Toymate" aria-label="Purchase" required autocomplete="off">' + costFields('pre', null, '') +
@@ -757,9 +784,8 @@
     const plainDays = {}; all.forEach((x) => { if (x.key !== 'pre' && !isFlight(x)) plainDays[x.key] = (plainDays[x.key] || 0) + conv(x); });
     const nDays = Object.keys(plainDays).length;
     const avg = nDays ? Object.values(plainDays).reduce((a, b) => a + b, 0) / nDays : 0;
-    const flCosts = all.filter(isFlight);
-    const heroLine = money(Math.round(all.filter((x) => !isFlight(x)).reduce((a, x) => a + conv(x), 0)), vCur) + ' spent in ' + (COUNTRY[sel] || {}).label +
-      (flCosts.length ? ' · ' + curList(sumBy(flCosts).byCur) + ' flights' : '');
+    const nCur = Object.keys(tot.byCur).length;
+    const heroLine = nCur > 1 ? curList(tot.byCur) : 'Across ' + Object.keys(plainDays).length + (Object.keys(plainDays).length === 1 ? ' day' : ' days');
     const tabs = present.length > 1 ? '<div class="sp-tabs anim" style="--i:1" role="tablist" aria-label="Country">' +
       [['all', 'Whole trip']].concat(present.map((c) => [c, COUNTRY[c].label])).map(([c, t]) => '<button role="tab" data-action="spend-sel" data-v="' + c + '" aria-selected="' + (c === sel) + '"' + (c === sel ? ' class="on"' : '') + '>' + esc(t) + '</button>').join('') + '</div>' : '';
 

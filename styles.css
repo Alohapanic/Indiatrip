@@ -694,3 +694,15 @@ select { width: 100%; min-height: 46px; padding: 8px 12px; border-radius: 14px; 
 .sp-empty { margin: 0; padding: 6px 0; font-size: 14px; font-weight: 600; }
 .sp-note em { font-style: normal; font-weight: 600; }
 .sp-sub { margin-top: 8px; }
+
+.sp-sub0 { margin-top: 2px; }
+.sp-others .top-row { opacity: 0.7; }
+.sp-where { display: flex; flex-direction: column; }
+.sp-where > div { display: flex; align-items: center; gap: 10px; min-height: 40px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 700; }
+.sp-where > div:last-child { border-bottom: 0; }
+.sp-where i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.sp-where i.sp-pl { width: 14px; height: 14px; border-radius: 0; display: flex; color: var(--orchid); }
+.sp-where i.sp-pl svg { width: 14px; height: 14px; }
+.sp-where span { flex: 1; }
+.sp-where b { font-weight: 800; }
+.sp-where small { width: 34px; text-align: right; font-size: 12px; color: var(--muted); }
