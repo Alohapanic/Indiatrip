@@ -567,7 +567,7 @@
   // ---- the Spend summary page ----
   // ---- spend by country ----
   const COUNTRY = { in: { label: 'India', cur: 'INR', rgb: '142,59,118' }, lk: { label: 'Sri Lanka', cur: 'LKR', rgb: '44,116,102' } };
-  const spendUi = { sel: localStorage.getItem('indiatrip.spend.sel') || 'all', mode: 'day', pick: null, prevScroll: null };
+  const spendUi = { sel: localStorage.getItem('indiatrip.spend.sel') || 'all', mode: 'day', pick: null, tab: 'day', all: false, prevScroll: null, view: null };
   function countryOf(k) { const c = curFor(k); return c === 'LKR' ? 'lk' : c === 'AUD' ? 'home' : 'in'; }
   function inCur(amt, cur, to) { if (cur === to) return amt; const h = toHome(amt, cur); return to === HOME ? h : h * (rates()[to] || 1); }
   function isFlight(x) { return !!x.flight || /^\s*flights?\b/i.test(x.text || ''); }
@@ -641,21 +641,68 @@
         '<small>' + esc(l.wd) + '</small><b>' + l.date + '</b><i>' + (r.fl ? ICON.plane : '') + '</i></button>';
     }).join('');
     const hits = rows.map((r) => '<button data-action="spend-pick" data-k="' + r.k + '" tabindex="-1" aria-hidden="true"></button>').join('');
-    const flTot = rows.reduce((a, r) => a + r.fl, 0);
-    const amt = cum ? vals[k] : R.v;
-    const sub = cum ? money(Math.round(R.v), vCur) + ' that day · total so far'
-      : (R.n ? R.n + (R.n === 1 ? ' spend' : ' spends') : 'Nothing spent') + (R.fl ? ' · plus ' + money(Math.round(R.fl), vCur) + ' flight' : '') + (pick === today ? ' · today' : '');
+    spendUi.view = { pick, soFar: cum ? vals[k] : null };
     return '<section class="card sp-card anim" style="--i:3" aria-label="By day">' +
       '<div class="sp-top"><div class="card-title">By day</div><div class="sp-mode" role="group" aria-label="Chart">' +
         [['day', 'Each day'], ['cum', 'Running total']].map(([m, t]) => '<button data-action="spend-mode" data-v="' + m + '"' + (spendUi.mode === m ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + t + '</button>').join('') + '</div></div>' +
-      '<div class="sp-read" aria-live="polite"><div><b class="sp-date">' + esc(keyLabel(pick)) + '</b><small>' + esc(sub) + '</small></div><b class="sp-amt">' + esc(money(Math.round(amt), vCur)) + '</b></div>' +
       '<div class="sp-chart"><div class="sp-y" aria-hidden="true">' + ylab + '</div><div class="sp-scroll"><div class="sp-inner" style="width:' + W + 'px">' +
         '<svg width="' + W + '" height="' + SP_H + '" aria-hidden="true">' + bands + '<g class="sp-grid">' + grid + '</g>' +
           '<line class="sp-cursor" x1="' + f1(P[k][0]) + '" x2="' + f1(P[k][0]) + '" y1="0" y2="' + SP_H + '"/>' +
           '<path d="' + area + '" fill="rgba(' + rgb + ',.13)"/><path class="sp-line" pathLength="1" d="' + path + '" stroke="rgb(' + rgb + ')"/>' + dots + '</svg>' +
         '<div class="sp-hits">' + hits + '</div><div class="sp-days">' + cols + '</div></div></div></div>' +
-      (flTot ? '<div class="sp-note"><i>' + ICON.plane + '</i><span>Flights, kept out of the chart</span><b>' + esc(money(Math.round(flTot), vCur)) + '</b></div>' : '') +
     '</section>';
+  }
+  // Under the chart: the picked day, or the country (or trip) so far.
+  function spendDetails(vCur, sel, all) {
+    const v = spendUi.view;
+    if (!v) return '';
+    const pick = v.pick, today = nowInTrip().date;
+    const conv = (x) => inCur(x.amt, x.cur, vCur);
+    const where = sel === 'all' ? 'Trip' : COUNTRY[sel].label;
+    const tab = spendUi.tab === 'ctry' ? 'ctry' : 'day';
+    const l = label(pick);
+    const tabs = '<div class="sp-dtabs" role="tablist" aria-label="Details">' +
+      [['day', l.wd + ' ' + l.date + ' ' + l.mon], ['ctry', where + ' so far']].map(([t, txt]) => '<button role="tab" data-action="spend-tab" data-v="' + t + '" aria-selected="' + (t === tab) + '"' + (t === tab ? ' class="on"' : '') + '>' + esc(txt) + '</button>').join('') + '</div>';
+    const catBar = (list) => {
+      const m = {}; let t = 0;
+      list.forEach((x) => { const a = conv(x); m[x.cat] = (m[x.cat] || 0) + a; t += a; });
+      const ks = Object.keys(m).sort((a, b) => m[b] - m[a]);
+      return '<div class="sp-stack" aria-hidden="true">' + ks.map((c) => '<span style="width:' + (m[c] / (t || 1) * 100).toFixed(1) + '%;background:' + catOf(c).color + '"></span>').join('') + '</div>' +
+        '<div class="sp-legend">' + ks.map((c) => '<span><i style="background:' + catOf(c).color + '"></i>' + esc(catOf(c).label) + ' ' + esc(money(Math.round(m[c]), vCur)) + '</span>').join('') + '</div>';
+    };
+    const row = (x, sub) => '<a class="top-row" href="' + (x.key === 'pre' || !x.key ? '#/spend' : '#/day/' + x.key) + '">' +
+      (isFlight(x) ? '<i class="sp-pl">' + ICON.plane + '</i>' : '<i style="background:' + catOf(x.cat).color + '"></i>') +
+      '<span class="top-text">' + esc(x.text) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span><b>' + esc(money(x.amt, x.cur)) + '</b></a>';
+    let body = '';
+    if (tab === 'day') {
+      const items = dayCosts(pick).map((x) => Object.assign({ key: pick }, x)).sort((a, b) => toHome(b.amt, b.cur) - toHome(a.amt, a.cur));
+      const plain = items.filter((x) => !isFlight(x)), fl = items.filter(isFlight);
+      const dayTot = plain.reduce((a, x) => a + conv(x), 0), flTot = fl.reduce((a, x) => a + conv(x), 0);
+      const sub = (plain.length ? plain.length + (plain.length === 1 ? ' spend' : ' spends') : pick > today ? 'Nothing yet' : 'Nothing spent') +
+        (flTot ? ' · plus ' + money(Math.round(flTot), vCur) + ' flight' : '') + (pick === today ? ' · today' : '') +
+        (v.soFar != null ? ' · ' + money(Math.round(v.soFar), vCur) + ' so far' : '');
+      const lim = spendUi.all ? items.length : 5;
+      body = '<div class="sp-read" aria-live="polite"><div><b class="sp-date">' + esc(keyLabel(pick)) + '</b><small>' + esc(sub) + '</small></div><b class="sp-amt">' + esc(money(Math.round(dayTot), vCur)) + '</b></div>' +
+        (plain.length ? catBar(plain) : '') +
+        (items.length ? '<div class="sp-list">' + items.slice(0, lim).map((x) => row(x, isFlight(x) ? 'Flight · kept out of the chart' : '')).join('') + '</div>'
+          : '<p class="muted sp-empty">' + (pick > today ? 'Nothing recorded for this day yet.' : 'Nothing spent this day.') + '</p>') +
+        '<div class="sp-more">' + (items.length > lim ? '<button class="link" data-action="spend-all">Show all ' + items.length + '</button>' : '') + '<a href="#/day/' + pick + '">Open day</a></div>';
+    } else {
+      const plain = all.filter((x) => !isFlight(x)), fl = all.filter(isFlight);
+      const pTot = plain.reduce((a, x) => a + conv(x), 0), flTot = fl.reduce((a, x) => a + conv(x), 0);
+      const cats = CATS.map((c) => { const list = plain.filter((x) => x.cat === c.key); return Object.assign({}, c, { v: list.reduce((a, x) => a + conv(x), 0), n: list.length }); })
+        .filter((c) => c.n).sort((a, b) => b.v - a.v);
+      const maxCat = cats.length ? cats[0].v : 1;
+      const top = plain.slice().sort((a, b) => toHome(b.amt, b.cur) - toHome(a.amt, a.cur)).slice(0, 5);
+      body = (cats.length ? cats.map((c, n) => '<div class="cat-row">' +
+          '<div class="cat-top"><span><i style="background:' + c.color + '"></i>' + esc(c.label) + '</span><b>' + esc(money(Math.round(c.v), vCur)) + '</b><span class="muted small">' + Math.round((c.v / (pTot || 1)) * 100) + '%</span></div>' +
+          '<div class="cat-bar"><span style="width:' + Math.max(3, (c.v / maxCat) * 100).toFixed(1) + '%;background:' + c.color + ';--j:' + n + '"></span></div></div>').join('')
+          : '<p class="muted sp-empty">Add a cost to any plan, or use “Add an expense” on a day.</p>') +
+        (flTot ? '<div class="sp-note"><i>' + ICON.plane + '</i><span>Flights <em>kept apart</em></span><b>' + esc(money(Math.round(flTot), vCur)) + '</b></div>' : '') +
+        (top.length ? '<div class="card-title sp-sub">Biggest in ' + esc(sel === 'all' ? 'the trip' : COUNTRY[sel].label) + '</div><div class="sp-list">' +
+          top.map((x) => row(x, keyLabel(x.key) + ' · ' + catOf(x.cat).label)).join('') + '</div>' : '');
+    }
+    return '<section class="card sp-details anim" style="--i:4" aria-label="Details">' + tabs + body + '</section>';
   }
   function centreSpendChart() {
     const sc = app.querySelector('.sp-scroll'), on = sc && sc.querySelector('.sp-day.on');
@@ -706,16 +753,13 @@
       (ui.addingExtra ? preForm : '<button class="add" data-action="extra-add">' + ICON.plus + '<span>Add a pre-trip purchase</span></button>') + '</section>';
     const tot = sumBy(all);
     const totV = all.reduce((a, x) => a + conv(x), 0);
-    const cats = CATS.map((c) => {
-      const list = all.filter((x) => x.cat === c.key);
-      return Object.assign({}, c, { v: list.reduce((a, x) => a + conv(x), 0), n: list.length });
-    }).filter((c) => c.n).sort((a, b) => b.v - a.v);
-    const maxCat = cats.length ? cats[0].v : 1;
     const r = rates();
-    const top = all.slice().sort((a, b) => toHome(b.amt, b.cur) - toHome(a.amt, a.cur)).slice(0, 5);
     const plainDays = {}; all.forEach((x) => { if (x.key !== 'pre' && !isFlight(x)) plainDays[x.key] = (plainDays[x.key] || 0) + conv(x); });
     const nDays = Object.keys(plainDays).length;
     const avg = nDays ? Object.values(plainDays).reduce((a, b) => a + b, 0) / nDays : 0;
+    const flCosts = all.filter(isFlight);
+    const heroLine = money(Math.round(all.filter((x) => !isFlight(x)).reduce((a, x) => a + conv(x), 0)), vCur) + ' spent in ' + (COUNTRY[sel] || {}).label +
+      (flCosts.length ? ' · ' + curList(sumBy(flCosts).byCur) + ' flights' : '');
     const tabs = present.length > 1 ? '<div class="sp-tabs anim" style="--i:1" role="tablist" aria-label="Country">' +
       [['all', 'Whole trip']].concat(present.map((c) => [c, COUNTRY[c].label])).map(([c, t]) => '<button role="tab" data-action="spend-sel" data-v="' + c + '" aria-selected="' + (c === sel) + '"' + (c === sel ? ' class="on"' : '') + '>' + esc(t) + '</button>').join('') + '</div>' : '';
 
@@ -724,21 +768,13 @@
         '<div class="hero-arch" aria-hidden="true">' + FLOWER + '</div>' +
         '<span class="eyebrow">' + esc(sel === 'all' ? 'Trip spend · in ' + HOME : COUNTRY[sel].label + ' · ' + rangeLabel(vDays)) + '</span>' +
         '<div class="spend-total' + (money(Math.round(totV), vCur).length > 9 ? ' long' : '') + '">≈ ' + esc(money(Math.round(totV), vCur)) + '</div>' +
-        '<div class="spend-curs">' + (Object.keys(tot.byCur).length ? esc(curList(tot.byCur)) : 'Nothing recorded yet') + '</div>' +
+        '<div class="spend-curs">' + (!Object.keys(tot.byCur).length ? 'Nothing recorded yet' : sel === 'all' ? esc(curList(tot.byCur)) : esc(heroLine)) + '</div>' +
         '<div class="hero-foot"><span>' + all.length + (all.length === 1 ? ' expense' : ' expenses') + '</span><span>' +
           (sel === 'all' ? (r.approx ? 'Approximate rates' : '1 A$ = ₹' + r.INR.toFixed(1) + ' · Rs ' + r.LKR.toFixed(0)) : (avg ? '≈ ' + esc(money(Math.round(avg), vCur)) + ' a day' : '')) + '</span></div>' +
       '</section>' +
       spendChart(vDays, vCur, sel, ctry) +
-      '<section class="card anim" style="--i:4" aria-label="By category"><div class="card-title">By category</div>' +
-        (cats.length ? cats.map((c, n) => '<div class="cat-row">' +
-          '<div class="cat-top"><span><i style="background:' + c.color + '"></i>' + esc(c.label) + '</span><b>' + esc(money(Math.round(c.v), vCur)) + '</b><span class="muted small">' + Math.round((c.v / (totV || 1)) * 100) + '%</span></div>' +
-          '<div class="cat-bar"><span style="width:' + Math.max(3, (c.v / maxCat) * 100).toFixed(1) + '%;background:' + c.color + ';--j:' + n + '"></span></div></div>').join('')
-          : '<p class="muted">Add a cost to any item, or use “Add an expense” on a day.</p>') +
-      '</section>' +
+      spendDetails(vCur, sel, all) +
       preCard +
-      (top.length ? '<section class="card anim" style="--i:5" aria-label="Biggest spends"><div class="card-title">Biggest spends</div>' +
-        top.map((x) => '<a class="top-row" href="' + (x.key === 'pre' ? '#/spend' : '#/day/' + x.key) + '"><i style="background:' + catOf(x.cat).color + '"></i><span class="top-text">' + esc(x.text) + '<small>' + esc(keyLabel(x.key) + ' · ' + catOf(x.cat).label) + '</small></span><b>' + esc(money(x.amt, x.cur)) + '</b></a>').join('') +
-      '</section>' : '') +
       '<div class="foot spend-foot">' + syncBadge() + '<button class="ghost" data-action="lock">' + ICON.lock + '<span>Lock on this device</span></button></div>';
     centreSpendChart();
   }
@@ -1363,8 +1399,13 @@
     const key = route().key;
     if (a === 'settings') return openSettings();
     if (a === 'spend-sel') { spendUi.sel = b.dataset.v; spendUi.pick = null; localStorage.setItem('indiatrip.spend.sel', spendUi.sel); return render(); }
+    if (a === 'spend-tab' || a === 'spend-all') {
+      if (a === 'spend-tab') spendUi.tab = b.dataset.v; else spendUi.all = true;
+      const sc = app.querySelector('.sp-scroll'); spendUi.prevScroll = sc ? sc.scrollLeft : null;
+      const y = window.scrollY; render(); window.scrollTo(0, y); return;
+    }
     if (a === 'spend-mode' || a === 'spend-pick') {
-      if (a === 'spend-mode') spendUi.mode = b.dataset.v; else spendUi.pick = b.dataset.k;
+      if (a === 'spend-mode') spendUi.mode = b.dataset.v; else { spendUi.pick = b.dataset.k; spendUi.tab = 'day'; spendUi.all = false; }
       const sc = app.querySelector('.sp-scroll'); spendUi.prevScroll = sc ? sc.scrollLeft : null;
       return render();
     }
