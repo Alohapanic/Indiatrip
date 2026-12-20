@@ -81,10 +81,7 @@ for(const sel of ['all','in','lk']){
   ok(JSON.stringify(rows.slice().sort())===JSON.stringify(expRows),'day '+k+' list',rows.join('|')+' vs '+expRows.join('|'));
   ok(JSON.stringify(others.slice().sort())===JSON.stringify(expOthers),'day '+k+' also-this-day',others.join('|')+' vs '+expOthers.join('|'));
   run+=E.perDay[k];}
- // running total at last day
- await page.click('.sp-mode [data-v=cum]');await page.waitForTimeout(200);await page.click('.sp-day[data-k="'+ks[ks.length-1]+'"]');await page.waitForTimeout(200);
- const sub=await txt('.sp-details .sp-read small');ok(sub&&sub.includes(fmt(run,E.vc)+' so far'),'running total at end',sub+' vs '+fmt(run,E.vc));
- await page.click('.sp-mode [data-v=day]');await page.waitForTimeout(150);
+ ok(!(await page.$('.sp-mode')),'no running-total toggle');
  // country tab
  await page.click('.sp-dtabs [data-v=ctry]');await page.waitForTimeout(250);
  const cats=await page.$$eval('.sp-details .cat-top',e=>e.map(x=>[x.querySelector('span').textContent.trim(),x.querySelector('b').textContent.trim(),x.querySelector('.small').textContent.trim()]));

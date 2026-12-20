@@ -568,7 +568,7 @@
   // ---- the Spend summary page ----
   // ---- spend by country ----
   const COUNTRY = { in: { label: 'India', cur: 'INR', rgb: '142,59,118' }, lk: { label: 'Sri Lanka', cur: 'LKR', rgb: '44,116,102' } };
-  const spendUi = { sel: localStorage.getItem('indiatrip.spend.sel') || 'all', mode: 'day', pick: null, tab: 'day', all: false, prevScroll: null, view: null };
+  const spendUi = { sel: localStorage.getItem('indiatrip.spend.sel') || 'all', pick: null, tab: 'day', all: false, prevScroll: null, view: null };
   function countryOf(k) { const c = curFor(k); return c === 'LKR' ? 'lk' : c === 'AUD' ? 'home' : 'in'; }
   function inCur(amt, cur, to) { if (cur === to) return amt; const h = toHome(amt, cur); return to === HOME ? h : h * (rates()[to] || 1); }
   function isFlight(x) { return !!x.flight || /^\s*flights?\b/i.test(x.text || ''); }
@@ -620,9 +620,7 @@
       const spent = rows.filter((r) => r.v && r.k <= today);
       pick = keys.indexOf(today) >= 0 ? today : spent.length ? spent[spent.length - 1].k : keys[0];
     }
-    const cum = spendUi.mode === 'cum';
-    let run = 0;
-    const vals = rows.map((r) => (cum ? (run += r.v) : r.v));
+    const vals = rows.map((r) => r.v);
     const ax = niceAxis(Math.max(...vals));
     const n = rows.length, W = n * SP_DW, Y = (v) => SP_H - (v / ax.top) * (SP_H - 12);
     const P = vals.map((v, j) => [(j + 0.5) * SP_DW, Y(v)]);
@@ -658,10 +656,9 @@
         '<small>' + esc(l.wd) + '</small><b>' + l.date + '</b><i>' + (r.fl ? ICON.plane : '') + '</i></button>';
     }).join('');
     const hits = rows.map((r) => '<button data-action="spend-pick" data-k="' + r.k + '" tabindex="-1" aria-hidden="true"></button>').join('');
-    spendUi.view = { pick, soFar: cum ? vals[k] : null };
+    spendUi.view = { pick };
     return '<section class="card sp-card anim" style="--i:3" aria-label="By day">' +
-      '<div class="sp-top"><div class="card-title">By day</div><div class="sp-mode" role="group" aria-label="Chart">' +
-        [['day', 'Each day'], ['cum', 'Running total']].map(([m, t]) => '<button data-action="spend-mode" data-v="' + m + '"' + (spendUi.mode === m ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + t + '</button>').join('') + '</div></div>' +
+      '<div class="sp-top"><div class="card-title">By day</div></div>' +
       '<div class="sp-chart"><div class="sp-y" aria-hidden="true">' + ylab + '</div><div class="sp-scroll"><div class="sp-inner" style="width:' + W + 'px">' +
         '<svg width="' + W + '" height="' + SP_H + '" aria-hidden="true">' + bands + '<g class="sp-grid">' + grid + '</g>' +
           '<line class="sp-cursor" x1="' + f1(P[k][0]) + '" x2="' + f1(P[k][0]) + '" y1="0" y2="' + SP_H + '"/>' +
@@ -698,8 +695,7 @@
       const plain = items.filter((x) => !isFlight(x)), fl = items.filter(isFlight);
       const dayTot = plain.reduce((a, x) => a + conv(x), 0), flTot = fl.reduce((a, x) => a + conv(x), 0);
       const sub = (plain.length ? plain.length + (plain.length === 1 ? ' spend' : ' spends') : pick > today ? 'Nothing yet' : 'Nothing spent') +
-        (flTot ? ' · plus ' + money(Math.round(flTot), vCur) + ' flight' : '') + (pick === today ? ' · today' : '') +
-        (v.soFar != null ? ' · ' + money(Math.round(v.soFar), vCur) + ' so far' : '');
+        (flTot ? ' · plus ' + money(Math.round(flTot), vCur) + ' flight' : '') + (pick === today ? ' · today' : '');
       const lim = spendUi.all ? items.length : 5;
       body = '<div class="sp-read" aria-live="polite"><div><b class="sp-date">' + esc(keyLabel(pick)) + '</b><small>' + esc(sub) + '</small></div><b class="sp-amt">' + esc(money(Math.round(dayTot), vCur)) + '</b></div>' +
         (plain.length ? catBar(plain) : '') +
@@ -1431,8 +1427,8 @@
       const sc = app.querySelector('.sp-scroll'); spendUi.prevScroll = sc ? sc.scrollLeft : null;
       const y = window.scrollY; render(); window.scrollTo(0, y); return;
     }
-    if (a === 'spend-mode' || a === 'spend-pick') {
-      if (a === 'spend-mode') spendUi.mode = b.dataset.v; else { spendUi.pick = b.dataset.k; spendUi.tab = 'day'; spendUi.all = false; }
+    if (a === 'spend-pick') {
+      spendUi.pick = b.dataset.k; spendUi.tab = 'day'; spendUi.all = false;
       const sc = app.querySelector('.sp-scroll'); spendUi.prevScroll = sc ? sc.scrollLeft : null;
       return render();
     }

@@ -636,9 +636,6 @@ select { width: 100%; min-height: 46px; padding: 8px 12px; border-radius: 14px; 
 .sp-card { gap: 12px; }
 .sp-top { display: flex; align-items: center; gap: 8px; }
 .sp-top .card-title { flex: 1; }
-.sp-mode { display: flex; padding: 3px; border-radius: 999px; background: rgba(59, 31, 58, 0.06); }
-.sp-mode button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--fg); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
-.sp-mode button.on { background: #fff; color: var(--plum); box-shadow: 0 1px 3px rgba(59, 31, 58, 0.15); }
 .sp-read { display: flex; align-items: flex-end; gap: 10px; min-height: 54px; }
 .sp-read > div { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .sp-date, .sp-amt { font-family: var(--display); font-weight: 400; font-size: 30px; line-height: 0.95; }
