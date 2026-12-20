@@ -32,6 +32,7 @@
     moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
     lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
     info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
+    plane: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>',
     edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>'
   };
 
@@ -488,7 +489,7 @@
     SLOTS.forEach((s) => d[s.key].forEach((it0, n) => {
       const it = itemObj(it0);
       const c = exp.items[key + '|' + (it.id || String(n))];
-      if (c && c.amt) out.push({ text: it.text, amt: c.amt, cur: c.cur, cat: c.cat || 'other' });
+      if (c && c.amt) out.push({ text: it.text, amt: c.amt, cur: c.cur, cat: c.cat || 'other', flight: !!it.flight });
     }));
     (exp.extras[key] || []).forEach((x) => { if (x.amt) out.push({ text: x.text, amt: x.amt, cur: x.cur, cat: x.cat || 'other', extra: true }); });
     return out;
@@ -564,6 +565,107 @@
   }
 
   // ---- the Spend summary page ----
+  // ---- spend by country ----
+  const COUNTRY = { in: { label: 'India', cur: 'INR', rgb: '142,59,118' }, lk: { label: 'Sri Lanka', cur: 'LKR', rgb: '44,116,102' } };
+  const spendUi = { sel: localStorage.getItem('indiatrip.spend.sel') || 'all', mode: 'day', pick: null, prevScroll: null };
+  function countryOf(k) { const c = curFor(k); return c === 'LKR' ? 'lk' : c === 'AUD' ? 'home' : 'in'; }
+  function inCur(amt, cur, to) { if (cur === to) return amt; const h = toHome(amt, cur); return to === HOME ? h : h * (rates()[to] || 1); }
+  function isFlight(x) { return !!x.flight || /^\s*flights?\b/i.test(x.text || ''); }
+  function rangeLabel(keys) {
+    if (!keys.length) return '';
+    const a = label(keys[0]), b = label(keys[keys.length - 1]);
+    return a.mon === b.mon ? a.date + ' – ' + b.date + ' ' + b.mon : a.date + ' ' + a.mon + ' – ' + b.date + ' ' + b.mon;
+  }
+  function niceAxis(max) {
+    const rough = Math.max(max, 1) / 4, mag = Math.pow(10, Math.floor(Math.log10(rough)));
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((x) => x >= rough);
+    const top = Math.max(step, Math.ceil(max / step) * step);
+    const t = []; for (let v = 0; v <= top + step / 2; v += step) t.push(v);
+    return { top, t };
+  }
+  function shortAmt(v, cur) {
+    if (cur === 'INR' && v >= 100000) return +(v / 100000).toFixed(1) + 'L';
+    if (v >= 1000) return +(v / 1000).toFixed(1) + 'k';
+    return String(Math.round(v));
+  }
+  const SP_H = 150, SP_DW = 46;
+  function spendChart(keys, vCur, sel, ctry) {
+    if (!keys.length) return '';
+    const sym = CURS[vCur].sym.trim();
+    const rows = keys.map((k) => {
+      const c = dayCosts(k);
+      const plain = c.filter((x) => !isFlight(x)), fl = c.filter(isFlight);
+      return { k, v: plain.reduce((a, x) => a + inCur(x.amt, x.cur, vCur), 0), fl: fl.reduce((a, x) => a + inCur(x.amt, x.cur, vCur), 0), n: plain.length };
+    });
+    const today = nowInTrip().date;
+    let pick = spendUi.pick;
+    if (keys.indexOf(pick) < 0) {
+      const spent = rows.filter((r) => r.v && r.k <= today);
+      pick = keys.indexOf(today) >= 0 ? today : spent.length ? spent[spent.length - 1].k : keys[0];
+    }
+    const cum = spendUi.mode === 'cum';
+    let run = 0;
+    const vals = rows.map((r) => (cum ? (run += r.v) : r.v));
+    const ax = niceAxis(Math.max(...vals));
+    const n = rows.length, W = n * SP_DW, Y = (v) => SP_H - (v / ax.top) * (SP_H - 12);
+    const P = vals.map((v, j) => [(j + 0.5) * SP_DW, Y(v)]);
+    const f1 = (x) => x.toFixed(1);
+    let path = 'M' + f1(P[0][0]) + ' ' + f1(P[0][1]);
+    for (let j = 0; j < n - 1; j++) {
+      const a = P[j - 1] || P[j], b = P[j], q = P[j + 1], e = P[j + 2] || q;
+      const cl = (y) => Math.min(SP_H, Math.max(4, y));
+      path += ' C' + f1(b[0] + (q[0] - a[0]) / 6) + ' ' + f1(cl(b[1] + (q[1] - a[1]) / 6)) + ' ' + f1(q[0] - (e[0] - b[0]) / 6) + ' ' + f1(cl(q[1] - (e[1] - b[1]) / 6)) + ' ' + f1(q[0]) + ' ' + f1(q[1]);
+    }
+    if (n === 1) path += ' L' + f1(P[0][0] + 1) + ' ' + f1(P[0][1]);
+    const area = path + ' L' + f1(P[n - 1][0]) + ' ' + SP_H + ' L' + f1(P[0][0]) + ' ' + SP_H + ' Z';
+    const rgb = sel === 'lk' ? COUNTRY.lk.rgb : COUNTRY.in.rgb;
+    const k = keys.indexOf(pick), R = rows[k];
+    // Country bands on the whole-trip chart.
+    let bands = '';
+    if (sel === 'all') {
+      let j = 0;
+      while (j < n) {
+        const c = ctry[keys[j]]; let e = j; while (e + 1 < n && ctry[keys[e + 1]] === c) e++;
+        if (COUNTRY[c]) bands += '<rect x="' + j * SP_DW + '" y="0" width="' + (e - j + 1) * SP_DW + '" height="' + SP_H + '" fill="rgba(' + COUNTRY[c].rgb + ',.07)"/>' +
+          '<text x="' + (j * SP_DW + 8) + '" y="14" fill="rgb(' + COUNTRY[c].rgb + ')" class="sp-band">' + esc(COUNTRY[c].label) + '</text>';
+        j = e + 1;
+      }
+    }
+    const grid = ax.t.map((v) => '<line x1="0" x2="' + W + '" y1="' + f1(Y(v)) + '" y2="' + f1(Y(v)) + '"/>').join('');
+    const ylab = ax.t.map((v) => '<span style="top:' + f1(Y(v)) + 'px">' + esc((v === ax.top ? sym : '') + shortAmt(v, vCur)) + '</span>').join('');
+    const dots = P.map((q, j) => j === k ? '' : '<circle cx="' + f1(q[0]) + '" cy="' + f1(q[1]) + '" r="3.5" fill="rgb(' + (COUNTRY[ctry[keys[j]]] || COUNTRY.in).rgb + ')"/>').join('') +
+      '<circle class="sp-sel" cx="' + f1(P[k][0]) + '" cy="' + f1(P[k][1]) + '" r="7"/>';
+    const cols = rows.map((r) => {
+      const l = label(r.k);
+      return '<button class="sp-day' + (r.k === pick ? ' on' : '') + (r.k === today ? ' today' : '') + '" data-action="spend-pick" data-k="' + r.k + '" aria-label="' + esc(keyLabel(r.k)) + '"' + (r.k === pick ? ' aria-pressed="true"' : '') + '>' +
+        '<small>' + esc(l.wd) + '</small><b>' + l.date + '</b><i>' + (r.fl ? ICON.plane : '') + '</i></button>';
+    }).join('');
+    const hits = rows.map((r) => '<button data-action="spend-pick" data-k="' + r.k + '" tabindex="-1" aria-hidden="true"></button>').join('');
+    const flTot = rows.reduce((a, r) => a + r.fl, 0);
+    const amt = cum ? vals[k] : R.v;
+    const sub = cum ? money(Math.round(R.v), vCur) + ' that day · total so far'
+      : (R.n ? R.n + (R.n === 1 ? ' spend' : ' spends') : 'Nothing spent') + (R.fl ? ' · plus ' + money(Math.round(R.fl), vCur) + ' flight' : '') + (pick === today ? ' · today' : '');
+    return '<section class="card sp-card anim" style="--i:3" aria-label="By day">' +
+      '<div class="sp-top"><div class="card-title">By day</div><div class="sp-mode" role="group" aria-label="Chart">' +
+        [['day', 'Each day'], ['cum', 'Running total']].map(([m, t]) => '<button data-action="spend-mode" data-v="' + m + '"' + (spendUi.mode === m ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + t + '</button>').join('') + '</div></div>' +
+      '<div class="sp-read" aria-live="polite"><div><b class="sp-date">' + esc(keyLabel(pick)) + '</b><small>' + esc(sub) + '</small></div><b class="sp-amt">' + esc(money(Math.round(amt), vCur)) + '</b></div>' +
+      '<div class="sp-chart"><div class="sp-y" aria-hidden="true">' + ylab + '</div><div class="sp-scroll"><div class="sp-inner" style="width:' + W + 'px">' +
+        '<svg width="' + W + '" height="' + SP_H + '" aria-hidden="true">' + bands + '<g class="sp-grid">' + grid + '</g>' +
+          '<line class="sp-cursor" x1="' + f1(P[k][0]) + '" x2="' + f1(P[k][0]) + '" y1="0" y2="' + SP_H + '"/>' +
+          '<path d="' + area + '" fill="rgba(' + rgb + ',.13)"/><path class="sp-line" pathLength="1" d="' + path + '" stroke="rgb(' + rgb + ')"/>' + dots + '</svg>' +
+        '<div class="sp-hits">' + hits + '</div><div class="sp-days">' + cols + '</div></div></div></div>' +
+      (flTot ? '<div class="sp-note"><i>' + ICON.plane + '</i><span>Flights, kept out of the chart</span><b>' + esc(money(Math.round(flTot), vCur)) + '</b></div>' : '') +
+    '</section>';
+  }
+  function centreSpendChart() {
+    const sc = app.querySelector('.sp-scroll'), on = sc && sc.querySelector('.sp-day.on');
+    if (!sc || !on) { spendUi.prevScroll = null; return; }
+    const x = Math.max(0, on.offsetLeft + on.offsetWidth / 2 - sc.clientWidth / 2);
+    if (spendUi.prevScroll != null) { sc.scrollLeft = spendUi.prevScroll; sc.scrollTo({ left: x, behavior: reducedMotion() ? 'auto' : 'smooth' }); }
+    else sc.scrollLeft = x;
+    spendUi.prevScroll = null;
+  }
+
   function renderSpend(enter) {
     document.body.className = 'spend';
     const head = '<header class="day-head anim" style="--i:0"><a class="icon-btn" href="#/" aria-label="Back to overview">' + ICON.back + '</a>' +
@@ -588,51 +690,57 @@
     }
     refreshRates();
     const days = tripDays();
+    const ctry = {}; days.forEach((k) => { ctry[k] = countryOf(k); });
+    const present = ['in', 'lk'].filter((c) => days.some((k) => ctry[k] === c));
+    const sel = spendUi.sel !== 'all' && present.indexOf(spendUi.sel) >= 0 ? spendUi.sel : 'all';
+    const vCur = sel === 'all' ? HOME : COUNTRY[sel].cur;
+    const vDays = days.filter((k) => sel === 'all' || ctry[k] === sel);
     const all = [];
-    const perDay = ['pre'].concat(days).map((k) => { const c = dayCosts(k); c.forEach((x) => all.push(Object.assign({ key: k }, x))); return { k, home: sumBy(c).home }; });
+    (sel === 'all' ? ['pre'] : []).concat(vDays).forEach((k) => dayCosts(k).forEach((x) => all.push(Object.assign({ key: k }, x))));
+    const conv = (x) => inCur(x.amt, x.cur, vCur);
     const pre = (exp.extras.pre || []);
     const preForm = '<form class="item-form" data-form="extra" data-day="pre"><input name="text" placeholder="What did you buy? e.g. Gifts at Toymate" aria-label="Purchase" required autocomplete="off">' + costFields('pre', null, '') +
       '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="extra-cancel">Cancel</button><button class="primary apricot">Add</button></div></form>';
-    const preCard = '<section class="card extras anim" style="--i:2" aria-label="Before the trip"><div class="card-title">Before the trip</div>' +
+    const preCard = sel !== 'all' ? '' : '<section class="card extras anim" style="--i:4" aria-label="Before the trip"><div class="card-title">Before the trip</div>' +
       pre.map((x) => '<div class="extra-row"><i style="background:' + catOf(x.cat).color + '"></i><span>' + esc(x.text) + '</span><b>' + esc(money(x.amt, x.cur)) + '</b><button class="note-x" data-confirm="Delete?" data-action="extra-delete" data-day="pre" data-id="' + esc(x.id) + '" aria-label="Remove purchase">×</button></div>').join('') +
       (ui.addingExtra ? preForm : '<button class="add" data-action="extra-add">' + ICON.plus + '<span>Add a pre-trip purchase</span></button>') + '</section>';
     const tot = sumBy(all);
+    const totV = all.reduce((a, x) => a + conv(x), 0);
     const cats = CATS.map((c) => {
       const list = all.filter((x) => x.cat === c.key);
-      return Object.assign({}, c, { home: sumBy(list).home, n: list.length });
-    }).filter((c) => c.n).sort((a, b) => b.home - a.home);
-    const maxCat = cats.length ? cats[0].home : 1;
-    const maxDay = Math.max(1, ...perDay.map((p) => p.home));
+      return Object.assign({}, c, { v: list.reduce((a, x) => a + conv(x), 0), n: list.length });
+    }).filter((c) => c.n).sort((a, b) => b.v - a.v);
+    const maxCat = cats.length ? cats[0].v : 1;
     const r = rates();
-    const now = nowInTrip();
     const top = all.slice().sort((a, b) => toHome(b.amt, b.cur) - toHome(a.amt, a.cur)).slice(0, 5);
+    const plainDays = {}; all.forEach((x) => { if (x.key !== 'pre' && !isFlight(x)) plainDays[x.key] = (plainDays[x.key] || 0) + conv(x); });
+    const nDays = Object.keys(plainDays).length;
+    const avg = nDays ? Object.values(plainDays).reduce((a, b) => a + b, 0) / nDays : 0;
+    const tabs = present.length > 1 ? '<div class="sp-tabs anim" style="--i:1" role="tablist" aria-label="Country">' +
+      [['all', 'Whole trip']].concat(present.map((c) => [c, COUNTRY[c].label])).map(([c, t]) => '<button role="tab" data-action="spend-sel" data-v="' + c + '" aria-selected="' + (c === sel) + '"' + (c === sel ? ' class="on"' : '') + '>' + esc(t) + '</button>').join('') + '</div>' : '';
 
-    app.innerHTML = head +
-      '<section class="hero spend-hero anim" style="--i:1">' +
+    app.innerHTML = (sel === 'all' ? head : head.replace('>Whole trip<', '>' + esc(COUNTRY[sel].label) + '<')) + tabs +
+      '<section class="hero spend-hero anim" style="--i:2">' +
         '<div class="hero-arch" aria-hidden="true">' + FLOWER + '</div>' +
-        '<span class="eyebrow">Trip spend · in ' + HOME + '</span>' +
-        '<div class="spend-total">≈ ' + esc(approxHome(tot.home)) + '</div>' +
+        '<span class="eyebrow">' + esc(sel === 'all' ? 'Trip spend · in ' + HOME : COUNTRY[sel].label + ' · ' + rangeLabel(vDays)) + '</span>' +
+        '<div class="spend-total' + (money(Math.round(totV), vCur).length > 9 ? ' long' : '') + '">≈ ' + esc(money(Math.round(totV), vCur)) + '</div>' +
         '<div class="spend-curs">' + (Object.keys(tot.byCur).length ? esc(curList(tot.byCur)) : 'Nothing recorded yet') + '</div>' +
-        '<div class="hero-foot"><span>' + all.length + (all.length === 1 ? ' expense' : ' expenses') + '</span><span>' + (r.approx ? 'Approximate rates' : '1 A$ = ₹' + r.INR.toFixed(1) + ' · Rs ' + r.LKR.toFixed(0)) + '</span></div>' +
+        '<div class="hero-foot"><span>' + all.length + (all.length === 1 ? ' expense' : ' expenses') + '</span><span>' +
+          (sel === 'all' ? (r.approx ? 'Approximate rates' : '1 A$ = ₹' + r.INR.toFixed(1) + ' · Rs ' + r.LKR.toFixed(0)) : (avg ? '≈ ' + esc(money(Math.round(avg), vCur)) + ' a day' : '')) + '</span></div>' +
       '</section>' +
-      '<section class="card anim" style="--i:2" aria-label="By category"><div class="card-title">By category</div>' +
+      spendChart(vDays, vCur, sel, ctry) +
+      '<section class="card anim" style="--i:4" aria-label="By category"><div class="card-title">By category</div>' +
         (cats.length ? cats.map((c, n) => '<div class="cat-row">' +
-          '<div class="cat-top"><span><i style="background:' + c.color + '"></i>' + esc(c.label) + '</span><b>' + esc(approxHome(c.home)) + '</b><span class="muted small">' + Math.round((c.home / (tot.home || 1)) * 100) + '%</span></div>' +
-          '<div class="cat-bar"><span style="width:' + Math.max(3, (c.home / maxCat) * 100).toFixed(1) + '%;background:' + c.color + ';--j:' + n + '"></span></div></div>').join('')
+          '<div class="cat-top"><span><i style="background:' + c.color + '"></i>' + esc(c.label) + '</span><b>' + esc(money(Math.round(c.v), vCur)) + '</b><span class="muted small">' + Math.round((c.v / (totV || 1)) * 100) + '%</span></div>' +
+          '<div class="cat-bar"><span style="width:' + Math.max(3, (c.v / maxCat) * 100).toFixed(1) + '%;background:' + c.color + ';--j:' + n + '"></span></div></div>').join('')
           : '<p class="muted">Add a cost to any item, or use “Add an expense” on a day.</p>') +
       '</section>' +
       preCard +
-      '<section class="card anim" style="--i:3" aria-label="By day"><div class="card-title">By day</div>' +
-        '<div class="day-bars">' + perDay.map((p, n) => {
-          return '<a href="' + (p.k === 'pre' ? '#/spend' : '#/day/' + p.k) + '" class="day-bar' + (p.k === now.date ? ' today' : '') + (p.k === 'pre' ? ' pre' : '') + '" aria-label="' + esc(keyLabel(p.k) + ': ' + approxHome(p.home)) + '" title="' + esc(keyLabel(p.k) + ' · ' + approxHome(p.home)) + '">' +
-            '<span style="height:' + (p.home ? Math.max(4, (p.home / maxDay) * 100) : 0).toFixed(1) + '%;--j:' + n + '"></span></a>';
-        }).join('') + '</div>' +
-        '<div class="day-bars-axis"><span>Before</span><span>16 Dec</span><span>25 Dec</span><span>1 Jan</span><span>11 Jan</span></div>' +
-      '</section>' +
-      (top.length ? '<section class="card anim" style="--i:4" aria-label="Biggest spends"><div class="card-title">Biggest spends</div>' +
+      (top.length ? '<section class="card anim" style="--i:5" aria-label="Biggest spends"><div class="card-title">Biggest spends</div>' +
         top.map((x) => '<a class="top-row" href="' + (x.key === 'pre' ? '#/spend' : '#/day/' + x.key) + '"><i style="background:' + catOf(x.cat).color + '"></i><span class="top-text">' + esc(x.text) + '<small>' + esc(keyLabel(x.key) + ' · ' + catOf(x.cat).label) + '</small></span><b>' + esc(money(x.amt, x.cur)) + '</b></a>').join('') +
       '</section>' : '') +
       '<div class="foot spend-foot">' + syncBadge() + '<button class="ghost" data-action="lock">' + ICON.lock + '<span>Lock on this device</span></button></div>';
+    centreSpendChart();
   }
 
   // ---------- routing ----------
@@ -1254,6 +1362,12 @@
     if (VIEW && a !== 'copy') return;
     const key = route().key;
     if (a === 'settings') return openSettings();
+    if (a === 'spend-sel') { spendUi.sel = b.dataset.v; spendUi.pick = null; localStorage.setItem('indiatrip.spend.sel', spendUi.sel); return render(); }
+    if (a === 'spend-mode' || a === 'spend-pick') {
+      if (a === 'spend-mode') spendUi.mode = b.dataset.v; else spendUi.pick = b.dataset.k;
+      const sc = app.querySelector('.sp-scroll'); spendUi.prevScroll = sc ? sc.scrollLeft : null;
+      return render();
+    }
     if (a === 'copy') {
       const v = b.dataset.copy;
       (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => toast('Copied ' + v), () => toast(v));
