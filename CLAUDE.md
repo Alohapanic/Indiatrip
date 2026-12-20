@@ -25,7 +25,7 @@ The owner edits on their phone (installed as a PWA) with a GitHub token, and tal
 1. Work on branch `claude/<topic>`; commit with a clear message.
 2. `git fetch origin main && git merge --no-edit origin/main` (the phone may have pushed edits).
 3. Push the branch, then push it to `main`: `git push origin <branch> && git push origin <branch>:main`. The owner approved pushing to `main`, and Pages deploys from it in about a minute.
-4. **When `styles.css` or `app.js` changes, bump `?v=N` in `index.html`** for both files (currently `v=27`), or phones keep the cached copy.
+4. **When `styles.css` or `app.js` changes, bump `?v=N` in `index.html`** for both files (currently `v=28`), or phones keep the cached copy.
 5. Deploy status: `gh api "repos/alohapanic/indiatrip/actions/runs?per_page=1"`. The sandbox can't open github.io, so check via the API.
 
 ## Data model (`trip.json`)
@@ -84,7 +84,7 @@ Item extras:
   - **timeline card** (option 3): coloured rail and slot nodes, dots per plan, empty slot = one "free +" line, then the **Tonight** line (stay or place, Navigate, + Add stay) and one "+ Add a plan" button with a slot picker
   - other spends, add expense or note, and the Tomorrow strip
 - **Spend page:** a Whole trip / India / Sri Lanka switch (country from each day's place via `curFor`; Melbourne days only count in Whole trip). Whole trip is in A$; a country shows its own currency (₹ or Rs) in the hero, categories and chart. **By day** is a sideways-scrolling line (46 px a day, fixed amount axis, opens on today), with an Each day / Running total toggle. Flight items (`flight` set, or text starting "Flight") are kept out of the line and marked with a plane. Under the chart, one card with two tabs: the picked day (total, category split, its spends, Open day) and "<Country> so far" (categories without flights, a separate Flights row, biggest spends). Picking a day switches to the day tab.
-- **Which country a spend counts in** (`spendCountry`): ₹ → India, Rs → Sri Lanka, flights → their own Flights bucket (Whole trip only), A$ → the day's country, except on days at home or flying to/from Melbourne (16 Dec, 11 Jan), where A$ counts as Australia (airports). So travel days show up in both countries' charts with their own part; the rest of that day is listed under "Also this day". Whole trip's "Trip so far" tab starts with a "Where it went" split.
+- **Which country a spend counts in** (`spendCountry`): ₹ → India, Rs → Sri Lanka, flights → their own Flights bucket, shown **only in Whole trip** (no plane marks, totals or "Also this day" rows in India or Sri Lanka), A$ → the day's country, except on days at home or flying to/from Melbourne (16 Dec, 11 Jan), where A$ counts as Australia (airports). So travel days show up in both countries' charts with their own part; the rest of that day is listed under "Also this day". Whole trip's "Trip so far" tab starts with a "Where it went" split.
 - **Highlight:** tap a plan's dot or long-press the plan; a star flies into the panel. There's no checkbox in the forms (the owner prefers minimal).
 - **Deletes are two-tap** (red "Delete?", resets after 3 s).
 - **Save state:** the badge says "Saved". On failure, a small red "Not saved" pill pulses in a heartbeat rhythm at the bottom and retries automatically (every 20 s and when back online). No "tap to retry" text; the owner wants it minimal.

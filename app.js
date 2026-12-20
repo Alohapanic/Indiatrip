@@ -610,7 +610,7 @@
     const sym = CURS[vCur].sym.trim();
     const rows = keys.map((k) => {
       const c = dayCosts(k);
-      const plain = c.filter((x) => (sel === 'all' ? !isFlight(x) : spendCountry(x, k) === sel)), fl = c.filter(isFlight);
+      const plain = c.filter((x) => (sel === 'all' ? !isFlight(x) : spendCountry(x, k) === sel)), fl = sel === 'all' ? c.filter(isFlight) : [];
       return { k, v: plain.reduce((a, x) => a + inCur(x.amt, x.cur, vCur), 0), fl: fl.reduce((a, x) => a + inCur(x.amt, x.cur, vCur), 0), n: plain.length };
     });
     const today = nowInTrip().date;
@@ -693,7 +693,7 @@
     if (tab === 'day') {
       const every = dayCosts(pick).map((x) => Object.assign({ key: pick }, x)).sort((a, b) => toHome(b.amt, b.cur) - toHome(a.amt, a.cur));
       const items = every.filter((x) => sel === 'all' || spendCountry(x, pick) === sel);
-      const others = every.filter((x) => items.indexOf(x) < 0);
+      const others = every.filter((x) => items.indexOf(x) < 0 && !isFlight(x));
       const plain = items.filter((x) => !isFlight(x)), fl = items.filter(isFlight);
       const dayTot = plain.reduce((a, x) => a + conv(x), 0), flTot = fl.reduce((a, x) => a + conv(x), 0);
       const sub = (plain.length ? plain.length + (plain.length === 1 ? ' spend' : ' spends') : pick > today ? 'Nothing yet' : 'Nothing spent') +
