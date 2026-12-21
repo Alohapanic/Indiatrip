@@ -357,7 +357,8 @@
         {
           "id": "9rwcaco",
           "text": "Bangalore family joining",
-          "time": "14:00"
+          "time": "14:00",
+          "star": true
         }
       ],
       "evening": [
