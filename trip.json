@@ -639,7 +639,14 @@
           }
         }
       ],
-      "afternoon": [],
+      "afternoon": [
+        {
+          "id": "dtycxdp",
+          "text": "Lunch at Kazhakuttom",
+          "time": "01:30",
+          "where": "Kazhakuttom"
+        }
+      ],
       "evening": [
         {
           "id": "tr23b",
