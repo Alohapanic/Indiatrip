@@ -144,6 +144,16 @@ async function connect(page) {
     await page.click('form[data-form=extra] button.primary');
     await page.waitForSelector('.sync.ok'); await page.waitForTimeout(300);
     ok(!/777|Smoke sweets/.test(JSON.stringify(gh.file)), 'no plaintext amounts in trip.json');
+    // edit the spend in place
+    await page.click('.extra-edit:has-text("Smoke sweets")');
+    await page.fill('form[data-form=extra][data-id] [name=text]', 'Smoke halwa');
+    await page.fill('form[data-form=extra][data-id] [name=amt]', '888');
+    await page.selectOption('form[data-form=extra][data-id] [name=cat]', 'gifts');
+    await page.click('form[data-form=extra][data-id] button.primary');
+    await page.waitForSelector('.sync.ok'); await page.waitForTimeout(300);
+    const row = await page.textContent('.extras');
+    ok(row.includes('Smoke halwa') && row.includes('888') && !row.includes('777') && (await page.$$('.extra-row')).length === 1, 'edited a spend in place (name, amount, category)');
+    ok(!/888|Smoke halwa/.test(JSON.stringify(gh.file)), 'edited spend stays encrypted');
     // letterbox round trip
     const tmp = path.join(require('os').tmpdir(), 'smoke-trip.json');
     const costs = path.join(require('os').tmpdir(), 'smoke-costs.json');

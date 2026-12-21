@@ -54,7 +54,7 @@
   const VIEW = localStorage.getItem('indiatrip.view') === '1';
   if (VIEW) document.documentElement.classList.add('viewonly');
   const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function blankUi() { return { editing: null, adding: null, editPlace: false, addingNote: false, addingExtra: false, justAdded: null, starPop: false, passError: '' }; }
+  function blankUi() { return { editing: null, adding: null, editPlace: false, addingNote: false, addingExtra: false, editingExtra: null, justAdded: null, starPop: false, passError: '' }; }
 
   // ---------- helpers ----------
   function esc(s) {
@@ -374,7 +374,7 @@
     };
     push();
   }
-  function idle() { return !ui.adding && !ui.editing && !ui.editPlace && !ui.addingNote && !ui.addingExtra; }
+  function idle() { return !ui.adding && !ui.editing && !ui.editPlace && !ui.addingNote && !ui.addingExtra && !ui.editingExtra; }
 
   // ---- letterbox: others can post encrypted costs; only unlocked devices can open them ----
   // trip.json `inboxKey` = public ECDH P-256 key (JWK). Its private half lives inside the
@@ -512,6 +512,16 @@
     return '<a class="spend-chip" href="#/spend"><span>' + esc(curList(s.byCur)) + '</span>' + (one || Object.keys(s.byCur).length > 1 ? '<b>≈ ' + esc(approxHome(s.home)) + '</b>' : '') + '</a>';
   }
 
+  // One "other spend" row; tap it to edit in place.
+  function extraRow(x, dk) {
+    const dayAttr = dk === 'pre' ? ' data-day="pre"' : '';
+    if (ui.editingExtra === x.id) {
+      return '<form class="item-form" data-form="extra" data-id="' + esc(x.id) + '"' + dayAttr + '><input name="text" value="' + esc(x.text) + '" aria-label="Expense" required autocomplete="off">' + costFields(dk, x, x.text) +
+        '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="extra-cancel">Cancel</button><button class="primary apricot">Save</button></div></form>';
+    }
+    return '<div class="extra-row"><button class="extra-edit" data-action="extra-edit" data-id="' + esc(x.id) + '" aria-label="Edit ' + esc(x.text) + '"><i style="background:' + catOf(x.cat).color + '"></i><span>' + esc(x.text) + '</span><b>' + esc(money(x.amt, x.cur)) + '</b></button>' +
+      '<button class="note-x" data-confirm="Delete?" data-action="extra-delete"' + dayAttr + ' data-id="' + esc(x.id) + '" aria-label="Remove ' + esc(x.text) + '">×</button></div>';
+  }
   // The cost fields in the add / edit forms.
   function costFields(key, cost, text) {
     if (expState === 'locked') return '<a class="cost-locked" href="#/spend">' + ICON.lock + '<span>Unlock expenses to add a cost</span></a>';
@@ -773,7 +783,7 @@
     const preForm = '<form class="item-form" data-form="extra" data-day="pre"><input name="text" placeholder="What did you buy? e.g. Gifts at Toymate" aria-label="Purchase" required autocomplete="off">' + costFields('pre', null, '') +
       '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="extra-cancel">Cancel</button><button class="primary apricot">Add</button></div></form>';
     const preCard = sel !== 'all' ? '' : '<section class="card extras anim" style="--i:4" aria-label="Before the trip"><div class="card-title">Before the trip</div>' +
-      pre.map((x) => '<div class="extra-row"><i style="background:' + catOf(x.cat).color + '"></i><span>' + esc(x.text) + '</span><b>' + esc(money(x.amt, x.cur)) + '</b><button class="note-x" data-confirm="Delete?" data-action="extra-delete" data-day="pre" data-id="' + esc(x.id) + '" aria-label="Remove purchase">×</button></div>').join('') +
+      pre.map((x) => extraRow(x, 'pre')).join('') +
       (ui.addingExtra ? preForm : '<button class="add" data-action="extra-add">' + ICON.plus + '<span>Add a pre-trip purchase</span></button>') + '</section>';
     const tot = sumBy(all);
     const totV = all.reduce((a, x) => a + conv(x), 0);
@@ -1167,7 +1177,7 @@
       '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="extra-cancel">Cancel</button><button class="primary apricot">Add</button></div></form>';
     const extrasHtml = expState === 'open' && (extras.length || ui.addingExtra)
       ? '<section class="card extras anim" style="--i:7" aria-label="Other spends"><div class="card-title">Other spends</div>' +
-        extras.map((x) => '<div class="extra-row"><i style="background:' + catOf(x.cat).color + '"></i><span>' + esc(x.text) + '</span><b>' + esc(money(x.amt, x.cur)) + '</b><button class="note-x" data-confirm="Delete?" data-action="extra-delete" data-id="' + esc(x.id) + '" aria-label="Remove expense">×</button></div>').join('') +
+        extras.map((x) => extraRow(x, key)).join('') +
         (ui.addingExtra ? extraForm : '') + '</section>'
       : '';
     const addExtraBtn = expState === 'open' && !ui.addingExtra ? '<button class="add-note" data-action="extra-add">' + ICON.plus + '<span>Add an expense</span></button>' : '';
@@ -1472,6 +1482,11 @@
     }
     if (a === 'extra-add') { ui = blankUi(); ui.addingExtra = true; render(); const f = app.querySelector('form[data-form="extra"]'); if (f) f.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }); return; }
     if (a === 'extra-cancel') { ui = blankUi(); return render(); }
+    if (a === 'extra-edit') {
+      ui = blankUi(); ui.editingExtra = b.dataset.id; render();
+      const f = app.querySelector('form[data-form="extra"][data-id] [name="text"]'); if (f) f.focus({ preventScroll: true });
+      return;
+    }
     if (a === 'extra-delete') {
       const id = b.dataset.id, dk = b.dataset.day || key;
       changeExpenses((e) => { e.extras[dk] = (e.extras[dk] || []).filter((x) => x.id !== id); if (!e.extras[dk].length) delete e.extras[dk]; }, 'Update expenses');
@@ -1530,6 +1545,12 @@
     if (kind === 'extra') {
       const cost = readCost(fd);
       if (!text || !cost) { toast('Add what it was and the amount'); return; }
+      if (f.dataset.id) {
+        const id = f.dataset.id, dk = f.dataset.day || key, cat = String(fd.get('cat') || cost.cat);
+        ui.editingExtra = null;
+        changeExpenses((e) => { (e.extras[dk] || []).forEach((y) => { if (y.id === id) Object.assign(y, { text, amt: cost.amt, cur: cost.cur, cat }); }); }, 'Update expenses');
+        return;
+      }
       const x = Object.assign({ id: uid(), text }, cost);
       const dk = f.dataset.day || key;
       ui.addingExtra = false;
