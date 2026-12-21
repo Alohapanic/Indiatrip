@@ -644,8 +644,13 @@
           "id": "dtycxdp",
           "text": "Lunch at Kazhakuttom",
           "time": "01:30",
-          "where": "Kazhakuttom",
-          "star": true
+          "where": "Imperial Kitchen",
+          "star": true,
+          "geo": {
+            "lat": 8.5101,
+            "lon": 76.90465,
+            "label": "Imperial Kitchen, Akkulam, Thiruvananthapuram, Kerala, India"
+          }
         }
       ],
       "evening": [
