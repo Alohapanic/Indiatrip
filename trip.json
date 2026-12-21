@@ -644,7 +644,8 @@
           "id": "dtycxdp",
           "text": "Lunch at Kazhakuttom",
           "time": "01:30",
-          "where": "Kazhakuttom"
+          "where": "Kazhakuttom",
+          "star": true
         }
       ],
       "evening": [
@@ -657,8 +658,7 @@
             "lat": 8.4875,
             "lon": 76.9525,
             "label": "Thiruvananthapuram Central railway station, Kerala, India"
-          },
-          "star": true
+          }
         }
       ],
       "place": "Edakochi",
