@@ -626,9 +626,33 @@
       "placeUrl": "https://goo.gl/maps/EiMgTY6hgoUcmMWr8"
     },
     "2026-12-23": {
-      "morning": [],
+      "morning": [
+        {
+          "id": "tr23a",
+          "text": "Train 16526 Kanyakumari Exp · Ernakulam Town → Trivandrum (arr 11:50) · Sreevisakh + 1",
+          "time": "07:15",
+          "where": "Ernakulam Town station (ERN)",
+          "geo": {
+            "lat": 9.9886,
+            "lon": 76.2875,
+            "label": "Ernakulam Town railway station, Kochi, Kerala, India"
+          }
+        }
+      ],
       "afternoon": [],
-      "evening": [],
+      "evening": [
+        {
+          "id": "tr23b",
+          "text": "Train 22208 MAS SF AC Exp · Trivandrum → Ernakulam Jn (arr 22:30) · Mithra + 1",
+          "time": "19:15",
+          "where": "Trivandrum Central (TVC)",
+          "geo": {
+            "lat": 8.4875,
+            "lon": 76.9525,
+            "label": "Thiruvananthapuram Central railway station, Kerala, India"
+          }
+        }
+      ],
       "place": "Edakochi",
       "placeGeo": {
         "lat": 9.91289,
