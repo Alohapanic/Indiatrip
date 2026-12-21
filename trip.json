@@ -604,7 +604,19 @@
     "2026-12-22": {
       "morning": [],
       "afternoon": [],
-      "evening": [],
+      "evening": [
+        {
+          "id": "2kghgss",
+          "text": "Visakh - Dinner with SH friends",
+          "time": "19:12",
+          "where": "District 7 Encore",
+          "geo": {
+            "lat": 9.97611,
+            "lon": 76.30015,
+            "label": "District 7 Encore, Elamkulam, Ernakulam, Kanayannur, Kerala, India"
+          }
+        }
+      ],
       "place": "Edakochi",
       "placeGeo": {
         "lat": 9.91289,
