@@ -154,6 +154,17 @@ async function connect(page) {
     const row = await page.textContent('.extras');
     ok(row.includes('Smoke halwa') && row.includes('888') && !row.includes('777') && (await page.$$('.extra-row')).length === 1, 'edited a spend in place (name, amount, category)');
     ok(!/888|Smoke halwa/.test(JSON.stringify(gh.file)), 'edited spend stays encrypted');
+    // quick add from the Spend page: + button, pick a day, amount, guessed category
+    await page.goto(BASE + '#/spend'); await page.waitForSelector('.sp-fab');
+    await page.click('.sp-fab'); await page.waitForSelector('form.qa-sheet');
+    await page.click('.qa-days label:has(input[value="2026-12-21"])');
+    await page.fill('.qa-sheet [name=amt]', '120');
+    await page.fill('.qa-sheet [name=text]', 'Auto to Lulu');
+    ok((await page.textContent('.qa-save')).includes('Mon 21 Dec') && (await page.textContent('.qa-save')).includes('120'), 'Add button names the day and amount');
+    ok(await page.isChecked('.qa-cats input[value=transport]'), 'category guessed from the words');
+    await page.click('.qa-save'); await page.waitForSelector('.sync.ok'); await page.waitForTimeout(300);
+    ok(!(await page.$('form.qa-sheet')) && (await page.textContent('.sp-details')).includes('Auto to Lulu'), 'quick add saved to the picked day');
+    ok(!/Auto to Lulu/.test(JSON.stringify(gh.file)), 'quick-added spend stays encrypted');
     // letterbox round trip
     const tmp = path.join(require('os').tmpdir(), 'smoke-trip.json');
     const costs = path.join(require('os').tmpdir(), 'smoke-costs.json');

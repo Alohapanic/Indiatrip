@@ -374,7 +374,7 @@
     };
     push();
   }
-  function idle() { return !ui.adding && !ui.editing && !ui.editPlace && !ui.addingNote && !ui.addingExtra && !ui.editingExtra; }
+  function idle() { return !ui.adding && !ui.editing && !ui.editPlace && !ui.addingNote && !ui.addingExtra && !ui.editingExtra && !(spendUi && spendUi.qa); }
 
   // ---- letterbox: others can post encrypted costs; only unlocked devices can open them ----
   // trip.json `inboxKey` = public ECDH P-256 key (JWK). Its private half lives inside the
@@ -470,7 +470,7 @@
   // A first guess at the category from the item's words.
   function guessCat(text) {
     const t = String(text || '').toLowerCase();
-    if (/flight|transfer|taxi|cab|uber|tuk|train|bus|drive|van|airport|ferry|petrol|fuel/.test(t)) return 'transport';
+    if (/flight|transfer|taxi|cab|uber|ola\b|\bauto\b|rickshaw|tuk|train|metro|bus|drive|van|airport|ferry|petrol|fuel|parking|toll/.test(t)) return 'transport';
     if (/hotel|stay|check-in|check in|room|homestay|resort/.test(t)) return 'stay';
     if (/hospital|clinic|doctor|pharmacy|medic|medicine|chemist|health|bp monitor|tablet|vaccin/.test(t)) return 'health';
     if (/sweet|halwa|laddu|ladoo|mithai|jalebi|payasam|chocolate|cake|barfi|burfi|peda|kaju|toffee|candy|bakery/.test(t)) return 'sweets';
@@ -578,7 +578,7 @@
   // ---- the Spend summary page ----
   // ---- spend by country ----
   const COUNTRY = { in: { label: 'India', cur: 'INR', rgb: '142,59,118' }, lk: { label: 'Sri Lanka', cur: 'LKR', rgb: '44,116,102' } };
-  const spendUi = { sel: localStorage.getItem('indiatrip.spend.sel') || 'all', pick: null, tab: 'day', all: false, prevScroll: null, view: null };
+  const spendUi = { sel: localStorage.getItem('indiatrip.spend.sel') || 'all', qa: null, pick: null, tab: 'day', all: false, prevScroll: null, view: null };
   function countryOf(k) { const c = curFor(k); return c === 'LKR' ? 'lk' : c === 'AUD' ? 'home' : 'in'; }
   function inCur(amt, cur, to) { if (cur === to) return amt; const h = toHome(amt, cur); return to === HOME ? h : h * (rates()[to] || 1); }
   function isFlight(x) { return !!x.flight || /^\s*flights?\b/i.test(x.text || ''); }
@@ -738,6 +738,63 @@
     }
     return '<section class="card sp-details anim" style="--i:4" aria-label="Details">' + tabs + body + '</section>';
   }
+  // ---- quick add: the + button and its sheet ----
+  const QA_CATS = ['food', 'transport', 'shopping', 'health', 'gifts', 'sweets', 'stay', 'activities', 'other'];
+  function qaDayLabel(k) { if (k === 'pre') return 'Before the trip'; const l = label(k); return l.wd + ' ' + l.date + ' ' + l.mon; }
+  function quickAddSheet() {
+    const q = spendUi.qa;
+    if (!q) return VIEW || expState !== 'open' ? '' : '<button class="sp-fab" data-action="qa-open" aria-label="Add a spend">' + ICON.plus + '</button>';
+    const today = nowInTrip().date;
+    const keys = ['pre'].concat(tripDays());
+    const strip = keys.map((k) => {
+      const l = k === 'pre' ? null : label(k);
+      return '<label class="qa-day' + (k === today ? ' today' : '') + '"><input type="radio" name="day" value="' + k + '"' + (k === q.day ? ' checked' : '') + '>' +
+        '<span>' + (k === 'pre' ? '<small>Before</small><b>trip</b>' : '<small>' + (k === today ? 'Today' : esc(l.wd)) + '</small><b>' + l.date + '</b><em>' + esc(l.mon) + '</em>') + '</span></label>';
+    }).join('');
+    const cur = curFor(q.day);
+    return '<div class="qa-scrim" data-action="qa-close"></div>' +
+      '<form class="qa-sheet" data-form="quick" role="dialog" aria-modal="true" aria-label="Add a spend">' +
+        '<span class="qa-grab" aria-hidden="true"></span>' +
+        '<div class="qa-top"><b class="qa-title">Add a spend</b><button type="button" class="qa-x" data-action="qa-close" aria-label="Close">×</button></div>' +
+        '<div class="qa-days" role="radiogroup" aria-label="Day">' + strip + '</div>' +
+        '<div class="qa-amt"><span class="qa-sym" aria-hidden="true">' + esc(CURS[cur].sym.trim()) + '</span><input name="amt" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Amount" required></div>' +
+        '<div class="cur-switch qa-cur" role="radiogroup" aria-label="Currency">' + ['INR', 'AUD', 'LKR'].map((c) => '<label><input type="radio" name="cur" value="' + c + '"' + (c === cur ? ' checked' : '') + '><span>' + CURS[c].sym.trim() + '</span></label>').join('') + '</div>' +
+        '<input name="text" class="qa-text" placeholder="What was it? (optional)" aria-label="What was it" autocomplete="off">' +
+        '<fieldset class="qa-cats"><legend class="sr-only">Category</legend>' + QA_CATS.map((c) => '<label><input type="radio" name="cat" value="' + c + '"' + (c === 'other' ? ' checked' : '') + '><span><i style="background:' + catOf(c).color + '"></i>' + esc(c === 'activities' ? 'Tickets' : catOf(c).label) + '</span></label>').join('') + '</fieldset>' +
+        '<button class="primary apricot wide qa-save">Add to ' + esc(qaDayLabel(q.day)) + '</button>' +
+      '</form>';
+  }
+  // Keep the sheet's labels in step with what's typed or picked, without re-rendering it.
+  function wireQuickAdd() {
+    const f = app.querySelector('form.qa-sheet');
+    if (!f) return;
+    let catTouched = false, curTouched = false;
+    const sym = f.querySelector('.qa-sym'), save = f.querySelector('.qa-save'), amt = f.elements.amt;
+    const update = () => {
+      const day = f.elements.day.value, c = f.elements.cur.value, a = parseFloat(String(amt.value).replace(/[, ]/g, ''));
+      sym.textContent = CURS[c].sym.trim();
+      save.textContent = 'Add ' + (a > 0 ? money(a, c) + ' ' : '') + 'to ' + qaDayLabel(day);
+    };
+    f.addEventListener('change', (e) => {
+      const n = e.target.name;
+      if (n === 'cat') catTouched = true;
+      if (n === 'cur') curTouched = true;
+      if (n === 'day') {
+        spendUi.qa.day = e.target.value;
+        if (!curTouched) { const c = curFor(e.target.value); f.querySelector('input[name=cur][value="' + c + '"]').checked = true; }
+      }
+      update();
+    });
+    f.addEventListener('input', (e) => {
+      if (e.target.name === 'text' && !catTouched) { const g = guessCat(e.target.value); f.querySelector('input[name=cat][value="' + (QA_CATS.indexOf(g) >= 0 ? g : 'other') + '"]').checked = true; }
+      update();
+    });
+    const on = f.querySelector('.qa-day input:checked');
+    const strip = f.querySelector('.qa-days');
+    if (on && strip) { const l = on.parentElement; strip.scrollLeft = Math.max(0, l.offsetLeft - (strip.clientWidth - l.offsetWidth) / 2); }
+    update();
+    if (spendUi.qa.focus) { spendUi.qa.focus = false; amt.focus({ preventScroll: true }); }
+  }
   function centreSpendChart() {
     const sc = app.querySelector('.sp-scroll'), on = sc && sc.querySelector('.sp-day.on');
     if (!sc || !on) { spendUi.prevScroll = null; return; }
@@ -808,8 +865,11 @@
       spendChart(vDays, vCur, sel, ctry) +
       spendDetails(vCur, sel, all) +
       preCard +
-      '<div class="foot spend-foot">' + syncBadge() + '<button class="ghost" data-action="lock">' + ICON.lock + '<span>Lock on this device</span></button></div>';
+      '<div class="foot spend-foot">' + syncBadge() + '<button class="ghost" data-action="lock">' + ICON.lock + '<span>Lock on this device</span></button></div>' +
+      quickAddSheet();
+    document.body.classList.toggle('qa-open', !!spendUi.qa);
     centreSpendChart();
+    wireQuickAdd();
   }
 
   // ---------- routing ----------
@@ -1432,6 +1492,18 @@
     const key = route().key;
     if (a === 'settings') return openSettings();
     if (a === 'spend-sel') { spendUi.sel = b.dataset.v; spendUi.pick = null; localStorage.setItem('indiatrip.spend.sel', spendUi.sel); return render(); }
+    if (a === 'qa-open') {
+      const today = nowInTrip().date, days = tripDays();
+      const v = spendUi.view && spendUi.view.pick;
+      spendUi.qa = { day: v || (days.indexOf(today) >= 0 ? today : today < days[0] ? 'pre' : days[days.length - 1]), focus: true };
+      const sc = app.querySelector('.sp-scroll'); spendUi.prevScroll = sc ? sc.scrollLeft : null;
+      const y = window.scrollY; render(); window.scrollTo(0, y); return;
+    }
+    if (a === 'qa-close') {
+      spendUi.qa = null; document.body.classList.remove('qa-open');
+      const sc = app.querySelector('.sp-scroll'); spendUi.prevScroll = sc ? sc.scrollLeft : null;
+      const y = window.scrollY; render(); window.scrollTo(0, y); return;
+    }
     if (a === 'spend-tab' || a === 'spend-all') {
       if (a === 'spend-tab') spendUi.tab = b.dataset.v; else spendUi.all = true;
       const sc = app.querySelector('.sp-scroll'); spendUi.prevScroll = sc ? sc.scrollLeft : null;
@@ -1542,6 +1614,17 @@
       }, () => { ui.passError = 'That passphrase didn’t work.'; render(); });
       return;
     }
+    if (kind === 'quick') {
+      const cost = readCost(fd);
+      if (!cost) { toast('Add the amount'); f.elements.amt.focus(); return; }
+      const dk = String(fd.get('day') || spendUi.qa.day), cat = String(fd.get('cat') || cost.cat);
+      const x = Object.assign({ id: uid(), text: text || (cat === 'activities' ? 'Tickets' : catOf(cat).label) }, cost, { cat });
+      spendUi.qa = null; document.body.classList.remove('qa-open');
+      if (dk !== 'pre') { spendUi.pick = dk; spendUi.tab = 'day'; spendUi.all = false; }
+      changeExpenses((e) => { const l = (e.extras[dk] = e.extras[dk] || []); if (!l.some((y) => y.id === x.id)) l.push(Object.assign({}, x)); }, 'Update expenses');
+      toast('Added ' + money(x.amt, x.cur) + ' to ' + qaDayLabel(dk));
+      return;
+    }
     if (kind === 'extra') {
       const cost = readCost(fd);
       if (!text || !cost) { toast('Add what it was and the amount'); return; }
@@ -1635,6 +1718,7 @@
   });
 
   app.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && spendUi.qa) { spendUi.qa = null; document.body.classList.remove('qa-open'); render(); return; }
     if (e.key === 'Escape' && (ui.adding || ui.editing || ui.editPlace || ui.addingNote || ui.addingExtra)) { ui = blankUi(); render(); }
   });
 
