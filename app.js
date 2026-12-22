@@ -507,7 +507,7 @@
     if (expState === 'locked') return '<a class="spend-chip locked" href="#/spend">' + ICON.lock + '<span>Expenses</span></a>';
     if (expState !== 'open') return '';
     const s = sumBy(dayCosts(key));
-    if (!Object.keys(s.byCur).length) return '<button class="spend-chip empty" data-action="extra-add">' + ICON.plus + '<span>Spend</span></button>';
+    if (!Object.keys(s.byCur).length) return '<button class="spend-chip empty" data-action="qa-open" data-day="' + key + '">' + ICON.plus + '<span>Spend</span></button>';
     const one = Object.keys(s.byCur).length === 1 && s.byCur[HOME] == null;
     return '<a class="spend-chip" href="#/spend"><span>' + esc(curList(s.byCur)) + '</span>' + (one || Object.keys(s.byCur).length > 1 ? '<b>≈ ' + esc(approxHome(s.home)) + '</b>' : '') + '</a>';
   }
@@ -741,9 +741,9 @@
   // ---- quick add: the + button and its sheet ----
   const QA_CATS = ['food', 'transport', 'shopping', 'health', 'gifts', 'sweets', 'stay', 'activities', 'other'];
   function qaDayLabel(k) { if (k === 'pre') return 'Before the trip'; const l = label(k); return l.wd + ' ' + l.date + ' ' + l.mon; }
-  function quickAddSheet() {
+  function quickAddSheet(fab) {
     const q = spendUi.qa;
-    if (!q) return VIEW || expState !== 'open' ? '' : '<button class="sp-fab" data-action="qa-open" aria-label="Add a spend">' + ICON.plus + '</button>';
+    if (!q) return !fab || VIEW || expState !== 'open' ? '' : '<button class="sp-fab" data-action="qa-open" aria-label="Add a spend">' + ICON.plus + '</button>';
     const today = nowInTrip().date;
     const keys = ['pre'].concat(tripDays());
     const strip = keys.map((k) => {
@@ -837,11 +837,9 @@
     (sel === 'all' ? ['pre'] : []).concat(vDays).forEach((k) => dayCosts(k).forEach((x) => { if (sel === 'all' || spendCountry(x, k) === sel) all.push(Object.assign({ key: k }, x)); }));
     const conv = (x) => inCur(x.amt, x.cur, vCur);
     const pre = (exp.extras.pre || []);
-    const preForm = '<form class="item-form" data-form="extra" data-day="pre"><input name="text" placeholder="What did you buy? e.g. Gifts at Toymate" aria-label="Purchase" required autocomplete="off">' + costFields('pre', null, '') +
-      '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="extra-cancel">Cancel</button><button class="primary apricot">Add</button></div></form>';
     const preCard = sel !== 'all' ? '' : '<section class="card extras anim" style="--i:4" aria-label="Before the trip"><div class="card-title">Before the trip</div>' +
       pre.map((x) => extraRow(x, 'pre')).join('') +
-      (ui.addingExtra ? preForm : '<button class="add" data-action="extra-add">' + ICON.plus + '<span>Add a pre-trip purchase</span></button>') + '</section>';
+      '<button class="add" data-action="qa-open" data-day="pre">' + ICON.plus + '<span>Add a pre-trip purchase</span></button>' + '</section>';
     const tot = sumBy(all);
     const totV = all.reduce((a, x) => a + conv(x), 0);
     const r = rates();
@@ -866,7 +864,7 @@
       spendDetails(vCur, sel, all) +
       preCard +
       '<div class="foot spend-foot">' + syncBadge() + '<button class="ghost" data-action="lock">' + ICON.lock + '<span>Lock on this device</span></button></div>' +
-      quickAddSheet();
+      quickAddSheet(true);
     document.body.classList.toggle('qa-open', !!spendUi.qa);
     centreSpendChart();
     wireQuickAdd();
@@ -1233,14 +1231,12 @@
     const addNoteBtn = ui.addingNote ? '' : '<button class="add-note" data-action="note-add">' + ICON.info + '<span>Add an info note</span></button>';
     // ---- spends that aren't plans ----
     const extras = (exp && exp.extras[key]) || [];
-    const extraForm = '<form class="item-form" data-form="extra"><input name="text" placeholder="What was it? e.g. Tuk-tuk, snacks" aria-label="Expense" required autocomplete="off">' + costFields(key, null, '') +
-      '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="extra-cancel">Cancel</button><button class="primary apricot">Add</button></div></form>';
-    const extrasHtml = expState === 'open' && (extras.length || ui.addingExtra)
+    const extrasHtml = expState === 'open' && extras.length
       ? '<section class="card extras anim" style="--i:7" aria-label="Other spends"><div class="card-title">Other spends</div>' +
         extras.map((x) => extraRow(x, key)).join('') +
-        (ui.addingExtra ? extraForm : '') + '</section>'
+        '</section>'
       : '';
-    const addExtraBtn = expState === 'open' && !ui.addingExtra ? '<button class="add-note" data-action="extra-add">' + ICON.plus + '<span>Add an expense</span></button>' : '';
+    const addExtraBtn = expState === 'open' ? '<button class="add-note" data-action="qa-open" data-day="' + key + '">' + ICON.plus + '<span>Add an expense</span></button>' : '';
 
     // ---- tomorrow ----
     let tomorrow = '';
@@ -1268,7 +1264,9 @@
       panel +
       '<div class="tiles anim" style="--i:2">' + weatherTile + routeTile + '</div>' +
       notesHtml + slotsHtml + place + extrasHtml + '<div class="add-row">' + addExtraBtn + addNoteBtn + '</div>' + tomorrow +
-      '<div class="foot">' + syncBadge() + '</div>';
+      '<div class="foot">' + syncBadge() + '</div>' + quickAddSheet(false);
+    document.body.classList.toggle('qa-open', !!spendUi.qa);
+    wireQuickAdd();
 
     if (d.place) loadWeather(key, d.place, raw.placeGeo);
     const focus = app.querySelector('form[data-form="add"] [name="text"], form[data-form="edit"] [name="text"], form[data-form="place"] [name="place"], form[data-form="note"] [name="text"], form[data-form="extra"] [name="text"]');
@@ -1495,7 +1493,7 @@
     if (a === 'qa-open') {
       const today = nowInTrip().date, days = tripDays();
       const v = spendUi.view && spendUi.view.pick;
-      spendUi.qa = { day: v || (days.indexOf(today) >= 0 ? today : today < days[0] ? 'pre' : days[days.length - 1]), focus: true };
+      spendUi.qa = { day: b.dataset.day || v || (days.indexOf(today) >= 0 ? today : today < days[0] ? 'pre' : days[days.length - 1]), focus: true };
       const sc = app.querySelector('.sp-scroll'); spendUi.prevScroll = sc ? sc.scrollLeft : null;
       const y = window.scrollY; render(); window.scrollTo(0, y); return;
     }
@@ -1552,7 +1550,6 @@
       flyStar(b, target, apply);
       return;
     }
-    if (a === 'extra-add') { ui = blankUi(); ui.addingExtra = true; render(); const f = app.querySelector('form[data-form="extra"]'); if (f) f.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }); return; }
     if (a === 'extra-cancel') { ui = blankUi(); return render(); }
     if (a === 'extra-edit') {
       ui = blankUi(); ui.editingExtra = b.dataset.id; render();
@@ -1725,7 +1722,7 @@
   // Swipe left / right on a day to move between days.
   let touch = null;
   app.addEventListener('touchstart', (e) => {
-    if (route().view !== 'day' || e.touches.length !== 1 || e.target.closest('input, form')) { touch = null; return; }
+    if (route().view !== 'day' || spendUi.qa || e.touches.length !== 1 || e.target.closest('input, form')) { touch = null; return; }
     touch = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
   }, { passive: true });
   app.addEventListener('touchend', (e) => {

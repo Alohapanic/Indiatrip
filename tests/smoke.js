@@ -138,10 +138,12 @@ async function connect(page) {
     await page.reload(); await page.waitForTimeout(2500);
     ok(!!gh.file.vault && !!gh.file.inboxKey, 'vault and letterbox key created');
     await page.goto(BASE + '#/day/2026-12-22'); await page.waitForSelector('.timeline');
-    await page.click('.add-row [data-action=extra-add]');
-    await page.fill('form[data-form=extra] [name=text]', 'Smoke sweets');
-    await page.fill('form[data-form=extra] [name=amt]', '777');
-    await page.click('form[data-form=extra] button.primary');
+    await page.click('.add-row [data-action=qa-open]'); await page.waitForSelector('form.qa-sheet');
+    ok(await page.isChecked('.qa-days input[value="2026-12-22"]') && (await page.textContent('.qa-save')).includes('Tue 22 Dec'), 'day page opens the shared sheet on that day');
+    ok(!(await page.$('.sp-fab')), 'no floating + on the day page');
+    await page.fill('.qa-sheet [name=text]', 'Smoke sweets');
+    await page.fill('.qa-sheet [name=amt]', '777');
+    await page.click('.qa-save');
     await page.waitForSelector('.sync.ok'); await page.waitForTimeout(300);
     ok(!/777|Smoke sweets/.test(JSON.stringify(gh.file)), 'no plaintext amounts in trip.json');
     // edit the spend in place
