@@ -65,6 +65,9 @@ async function connect(page) {
     ok(!!(await page.$('.day-big')), 'large left-aligned date header');
     ok((await page.textContent('.panel')).length > 10, 'Up next panel rendered');
     ok((await page.$$('.tl-item')).length >= 1, 'timeline has plans');
+    await page.goto(BASE + '?edit#/day/2026-12-25'); await page.waitForSelector('.timeline');
+    const morning = await page.$$eval('.tl > li', (lis) => { const out = []; let on = false; lis.forEach((li) => { if (li.classList.contains('tl-section')) on = li.classList.contains('slot-morning'); else if (on && li.classList.contains('tl-item')) out.push(li.querySelector('.item-time').textContent.trim()); }); return out; });
+    ok(morning.length < 2 || morning.every((t, i) => !i || !/^\d/.test(t) || !/^\d/.test(morning[i - 1]) || morning[i - 1] <= t), 'plans shown in time order', morning.join(' '));
     ok(page.errors.length === 0, 'no page errors ' + page.errors.join(' | '));
     await ctx.close();
   }

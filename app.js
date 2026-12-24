@@ -1162,7 +1162,10 @@
     const addSlot = cur >= 0 ? SLOTS[cur].key : 'morning';
     const dotFor = (it, id, slotKey) => '<button class="tl-dot' + (it.star ? ' on' : '') + '" data-action="star" data-slot="' + slotKey + '" data-id="' + esc(id) + '" aria-pressed="' + (it.star ? 'true' : 'false') + '" aria-label="' + (it.star ? 'Remove highlight' : 'Make this the day’s highlight') + '">' + (it.star ? STAR : '<i></i>') + '</button>';
     const rows = SLOTS.map((s, k) => {
-      const items = d[s.key].map(itemObj);
+      // Show plans by time. A plan without a time stays right after the plan it followed.
+      let last = '';
+      const items = d[s.key].map((x, j) => { const it = itemObj(x), t = itemTime(it); if (t) last = t; return { it, j, k: t || last }; })
+        .sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : a.j - b.j));
       let tag = '';
       if (isToday) {
         if (k === cur) tag = '<span class="tag now">Now</span>';
@@ -1173,7 +1176,7 @@
       if (!items.length) {
         return '<li class="tl-section tl-empty slot-' + s.key + state + '"><button class="tl-add-slot" data-action="add" data-slot="' + s.key + '"><span class="tl-node"></span><span class="tl-label">' + s.label + '</span><span class="muted small">free</span><span class="grow"></span>' + tag + '<span class="tl-plus" aria-hidden="true">+</span><span class="sr-only">Add to ' + s.label + '</span></button></li>';
       }
-      const list = items.map((it, j) => {
+      const list = items.map(({ it, j }) => {
         const id = it.id || String(j);
         const t = itemTime(it);
         if (ui.editing && ui.editing.slot === s.key && ui.editing.id === id) {
