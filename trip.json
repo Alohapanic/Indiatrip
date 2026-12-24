@@ -350,7 +350,8 @@
         {
           "id": "1qaof0u",
           "text": "Aunti Ammas Birthday",
-          "where": "chullikkal"
+          "where": "chullikkal",
+          "star": true
         }
       ],
       "afternoon": [],
