@@ -86,6 +86,16 @@ async function connect(page) {
     await page.click('[data-action=add-cancel]');
     const saved = JSON.parse(await page.evaluate(() => localStorage.getItem('indiatrip.local'))).data.days['2026-12-20'];
     ok(saved.evening.some((i) => i.text === 'Smoke test dinner' && i.time === '19:30'), 'added a plan via the slot picker');
+    // edit the plan and move it to the afternoon
+    await page.click('.tl-item:has-text("Smoke test dinner") [data-action=item-edit]');
+    ok(await page.isChecked('form[data-form=edit] .slot-pick input[value=evening]'), 'edit form shows the plan\'s slot');
+    await page.click('form[data-form=edit] .slot-pick label:has(input[value=afternoon])');
+    await page.click('form[data-form=edit] button.primary'); await page.waitForTimeout(300);
+    const moved = JSON.parse(await page.evaluate(() => localStorage.getItem('indiatrip.local'))).data.days['2026-12-20'];
+    ok(moved.afternoon.some((i) => i.text === 'Smoke test dinner') && !moved.evening.some((i) => i.text === 'Smoke test dinner'), 'edit moves a plan to another slot');
+    await page.click('.tl-item:has-text("Smoke test dinner") [data-action=item-edit]');
+    await page.click('form[data-form=edit] .slot-pick label:has(input[value=evening])');
+    await page.click('form[data-form=edit] button.primary'); await page.waitForTimeout(300);
     // star by tapping the dot
     await page.locator('.tl-item', { hasText: 'Smoke test dinner' }).locator('.tl-dot').click();
     await page.waitForTimeout(1200);

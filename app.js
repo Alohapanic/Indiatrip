@@ -1179,6 +1179,7 @@
         const t = itemTime(it);
         if (ui.editing && ui.editing.slot === s.key && ui.editing.id === id) {
           return '<li class="tl-form"><form class="item-form" data-form="edit" data-slot="' + s.key + '" data-id="' + esc(id) + '">' +
+            '<div class="slot-pick" role="radiogroup" aria-label="When">' + SLOTS.map((o) => '<label><input type="radio" name="slot" value="' + o.key + '"' + (o.key === s.key ? ' checked' : '') + '><span>' + o.label + '</span></label>').join('') + '</div>' +
             '<input name="text" value="' + esc(it.text) + '" aria-label="What" required autocomplete="off">' +
             '<div class="row-tw"><input name="time" type="time" value="' + esc(t) + '" aria-label="Time (optional)">' +
             '<span class="geo-wrap"><input name="where" data-geo-search value="' + esc(it.where || '') + '" data-geo="' + esc(it.geo ? JSON.stringify(it.geo) : '') + '" data-geo-name="' + esc(it.geo ? it.where : '') + '" placeholder="Where? (optional)" aria-label="Where" autocomplete="off"></span></div>' +
@@ -1689,7 +1690,9 @@
         if (where) it.where = where; else delete it.where;
         if (where && whereGeo) it.geo = whereGeo; else if (!where || f.elements.where.value.trim() !== (itemObj(list[j]).where || '')) delete it.geo;
         if (time) it.time = time; else delete it.time;
-        list[j] = it;
+        const to = String(fd.get('slot') || slot);
+        if (to !== slot && SLOTS.some((o) => o.key === to)) { list.splice(j, 1); ensureDay(dd, key)[to].push(it); }
+        else list[j] = it;
       }, 'Edit item on ' + key);
       if (expState === 'open') {
         const cost = readCost(fd), ck = key + '|' + finalId, old = exp.items[ck] || exp.items[key + '|' + id];
