@@ -515,11 +515,7 @@
   // One "other spend" row; tap it to edit in place.
   function extraRow(x, dk) {
     const dayAttr = dk === 'pre' ? ' data-day="pre"' : '';
-    if (ui.editingExtra === x.id) {
-      return '<form class="item-form" data-form="extra" data-id="' + esc(x.id) + '"' + dayAttr + '><input name="text" value="' + esc(x.text) + '" aria-label="Expense" required autocomplete="off">' + costFields(dk, x, x.text) +
-        '<div class="actions"><span class="grow"></span><button type="button" class="ghost" data-action="extra-cancel">Cancel</button><button class="primary apricot">Save</button></div></form>';
-    }
-    return '<div class="extra-row"><button class="extra-edit" data-action="extra-edit" data-id="' + esc(x.id) + '" aria-label="Edit ' + esc(x.text) + '"><i style="background:' + catOf(x.cat).color + '"></i><span>' + esc(x.text) + '</span><b>' + esc(money(x.amt, x.cur)) + '</b></button>' +
+    return '<div class="extra-row"><button class="extra-edit" data-action="qa-edit" data-day="' + esc(dk) + '" data-id="' + esc(x.id) + '" aria-label="Edit ' + esc(x.text) + '"><i style="background:' + catOf(x.cat).color + '"></i><span>' + esc(x.text) + '</span><b>' + esc(money(x.amt, x.cur)) + '</b></button>' +
       '<button class="note-x" data-confirm="Delete?" data-action="extra-delete"' + dayAttr + ' data-id="' + esc(x.id) + '" aria-label="Remove ' + esc(x.text) + '">×</button></div>';
   }
   // The cost fields in the add / edit forms.
@@ -751,29 +747,31 @@
       return '<label class="qa-day' + (k === today ? ' today' : '') + '"><input type="radio" name="day" value="' + k + '"' + (k === q.day ? ' checked' : '') + '>' +
         '<span>' + (k === 'pre' ? '<small>Before</small><b>trip</b>' : '<small>' + (k === today ? 'Today' : esc(l.wd)) + '</small><b>' + l.date + '</b><em>' + esc(l.mon) + '</em>') + '</span></label>';
     }).join('');
-    const cur = curFor(q.day);
+    const x = q.x || null;
+    const cur = x ? x.cur : curFor(q.day);
     return '<div class="qa-scrim" data-action="qa-close"></div>' +
       '<form class="qa-sheet" data-form="quick" role="dialog" aria-modal="true" aria-label="Add a spend">' +
         '<span class="qa-grab" aria-hidden="true"></span>' +
-        '<div class="qa-top"><b class="qa-title">Add a spend</b><button type="button" class="qa-x" data-action="qa-close" aria-label="Close">×</button></div>' +
+        '<div class="qa-top"><b class="qa-title">' + (x ? 'Edit spend' : 'Add a spend') + '</b><button type="button" class="qa-x" data-action="qa-close" aria-label="Close">×</button></div>' +
         '<div class="qa-days" role="radiogroup" aria-label="Day">' + strip + '</div>' +
-        '<div class="qa-amt"><span class="qa-sym" aria-hidden="true">' + esc(CURS[cur].sym.trim()) + '</span><input name="amt" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Amount" required></div>' +
+        '<div class="qa-amt"><span class="qa-sym" aria-hidden="true">' + esc(CURS[cur].sym.trim()) + '</span><input name="amt" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Amount" required value="' + (x ? esc(String(x.amt)) : '') + '"></div>' +
         '<div class="cur-switch qa-cur" role="radiogroup" aria-label="Currency">' + ['INR', 'AUD', 'LKR'].map((c) => '<label><input type="radio" name="cur" value="' + c + '"' + (c === cur ? ' checked' : '') + '><span>' + CURS[c].sym.trim() + '</span></label>').join('') + '</div>' +
-        '<input name="text" class="qa-text" placeholder="What was it? (optional)" aria-label="What was it" autocomplete="off">' +
-        '<fieldset class="qa-cats"><legend class="sr-only">Category</legend>' + QA_CATS.map((c) => '<label><input type="radio" name="cat" value="' + c + '"' + (c === 'other' ? ' checked' : '') + '><span><i style="background:' + catOf(c).color + '"></i>' + esc(c === 'activities' ? 'Tickets' : catOf(c).label) + '</span></label>').join('') + '</fieldset>' +
-        '<button class="primary apricot wide qa-save">Add to ' + esc(qaDayLabel(q.day)) + '</button>' +
+        '<input name="text" class="qa-text" placeholder="What was it? (optional)" aria-label="What was it" autocomplete="off" value="' + (x ? esc(x.text) : '') + '">' +
+        '<fieldset class="qa-cats"><legend class="sr-only">Category</legend>' + QA_CATS.map((c) => '<label><input type="radio" name="cat" value="' + c + '"' + (c === (x ? (QA_CATS.indexOf(x.cat) >= 0 ? x.cat : 'other') : 'other') ? ' checked' : '') + '><span><i style="background:' + catOf(c).color + '"></i>' + esc(c === 'activities' ? 'Tickets' : catOf(c).label) + '</span></label>').join('') + '</fieldset>' +
+        '<button class="primary apricot wide qa-save">' + (x ? 'Save' : 'Add to ' + esc(qaDayLabel(q.day))) + '</button>' +
       '</form>';
   }
   // Keep the sheet's labels in step with what's typed or picked, without re-rendering it.
   function wireQuickAdd() {
     const f = app.querySelector('form.qa-sheet');
     if (!f) return;
-    let catTouched = false, curTouched = false;
+    const editing = !!(spendUi.qa && spendUi.qa.edit);
+    let catTouched = editing, curTouched = editing;
     const sym = f.querySelector('.qa-sym'), save = f.querySelector('.qa-save'), amt = f.elements.amt;
     const update = () => {
       const day = f.elements.day.value, c = f.elements.cur.value, a = parseFloat(String(amt.value).replace(/[, ]/g, ''));
       sym.textContent = CURS[c].sym.trim();
-      save.textContent = 'Add ' + (a > 0 ? money(a, c) + ' ' : '') + 'to ' + qaDayLabel(day);
+      save.textContent = editing ? 'Save ' + (a > 0 ? money(a, c) + ' ' : '') + 'on ' + qaDayLabel(day) : 'Add ' + (a > 0 ? money(a, c) + ' ' : '') + 'to ' + qaDayLabel(day);
     };
     f.addEventListener('change', (e) => {
       const n = e.target.name;
@@ -1554,10 +1552,13 @@
       return;
     }
     if (a === 'extra-cancel') { ui = blankUi(); return render(); }
-    if (a === 'extra-edit') {
-      ui = blankUi(); ui.editingExtra = b.dataset.id; render();
-      const f = app.querySelector('form[data-form="extra"][data-id] [name="text"]'); if (f) f.focus({ preventScroll: true });
-      return;
+    if (a === 'qa-edit') {
+      const dk = b.dataset.day, x = ((exp && exp.extras[dk]) || []).find((y) => y.id === b.dataset.id);
+      if (!x) return;
+      ui = blankUi();
+      spendUi.qa = { day: dk, edit: { id: x.id, from: dk }, x: Object.assign({}, x) };
+      const sc = app.querySelector('.sp-scroll'); spendUi.prevScroll = sc ? sc.scrollLeft : null;
+      const y = window.scrollY; render(); window.scrollTo(0, y); return;
     }
     if (a === 'extra-delete') {
       const id = b.dataset.id, dk = b.dataset.day || key;
@@ -1618,8 +1619,22 @@
       const cost = readCost(fd);
       if (!cost) { toast('Add the amount'); f.elements.amt.focus(); return; }
       const dk = String(fd.get('day') || spendUi.qa.day), cat = String(fd.get('cat') || cost.cat);
-      const x = Object.assign({ id: uid(), text: text || (cat === 'activities' ? 'Tickets' : catOf(cat).label) }, cost, { cat });
+      const ed = spendUi.qa.edit;
+      const x = Object.assign({ id: ed ? ed.id : uid(), text: text || (cat === 'activities' ? 'Tickets' : catOf(cat).label) }, cost, { cat });
       spendUi.qa = null; document.body.classList.remove('qa-open');
+      if (ed) {
+        changeExpenses((e) => {
+          const from = e.extras[ed.from] || [];
+          const i = from.findIndex((y) => y.id === ed.id);
+          if (ed.from === dk && i >= 0) { from[i] = Object.assign({}, from[i], x); return; }
+          if (i >= 0) from.splice(i, 1);
+          if (!from.length) delete e.extras[ed.from];
+          const l = (e.extras[dk] = e.extras[dk] || []);
+          if (!l.some((y) => y.id === x.id)) l.push(Object.assign({}, x));
+        }, 'Update expenses');
+        toast(ed.from === dk ? 'Saved' : 'Moved to ' + qaDayLabel(dk));
+        return;
+      }
       if (dk !== 'pre') { spendUi.pick = dk; spendUi.tab = 'day'; spendUi.all = false; }
       changeExpenses((e) => { const l = (e.extras[dk] = e.extras[dk] || []); if (!l.some((y) => y.id === x.id)) l.push(Object.assign({}, x)); }, 'Update expenses');
       toast('Added ' + money(x.amt, x.cur) + ' to ' + qaDayLabel(dk));

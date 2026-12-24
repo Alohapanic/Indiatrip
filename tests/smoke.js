@@ -149,15 +149,19 @@ async function connect(page) {
     await page.click('.qa-save');
     await page.waitForSelector('.sync.ok'); await page.waitForTimeout(300);
     ok(!/777|Smoke sweets/.test(JSON.stringify(gh.file)), 'no plaintext amounts in trip.json');
-    // edit the spend in place
-    await page.click('.extra-edit:has-text("Smoke sweets")');
-    await page.fill('form[data-form=extra][data-id] [name=text]', 'Smoke halwa');
-    await page.fill('form[data-form=extra][data-id] [name=amt]', '888');
-    await page.selectOption('form[data-form=extra][data-id] [name=cat]', 'gifts');
-    await page.click('form[data-form=extra][data-id] button.primary');
-    await page.waitForSelector('.sync.ok'); await page.waitForTimeout(300);
+    // edit the spend: same sheet, filled in; change name, amount, category and move it to another day
+    await page.click('.extra-edit:has-text("Smoke sweets")'); await page.waitForSelector('form.qa-sheet');
+    ok((await page.inputValue('.qa-sheet [name=amt]')) === '777' && await page.isChecked('.qa-days input[value="2026-12-22"]'), 'edit opens the sheet filled in on its day');
+    await page.fill('.qa-sheet [name=text]', 'Smoke halwa');
+    await page.fill('.qa-sheet [name=amt]', '888');
+    await page.click('.qa-cats label:has(input[value=gifts])');
+    await page.click('.qa-days label:has(input[value="2026-12-23"])');
+    ok((await page.textContent('.qa-save')).includes('Wed 23 Dec'), 'Save button names the new day');
+    await page.click('.qa-save'); await page.waitForSelector('.sync.ok'); await page.waitForTimeout(300);
+    ok(!(await page.$('.extras')) || !(await page.textContent('.extras')).includes('Smoke'), 'spend left the old day');
+    await page.goto(BASE + '#/day/2026-12-23'); await page.waitForSelector('.timeline');
     const row = await page.textContent('.extras');
-    ok(row.includes('Smoke halwa') && row.includes('888') && !row.includes('777') && (await page.$$('.extra-row')).length === 1, 'edited a spend in place (name, amount, category)');
+    ok(row.includes('Smoke halwa') && row.includes('888') && (await page.$$('.extra-row')).length === 1, 'spend moved to the new day with its changes');
     ok(!/888|Smoke halwa/.test(JSON.stringify(gh.file)), 'edited spend stays encrypted');
     // quick add from the Spend page: + button, pick a day, amount, guessed category
     await page.goto(BASE + '#/spend'); await page.waitForSelector('.sp-fab');
