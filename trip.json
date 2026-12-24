@@ -348,19 +348,20 @@
     "2026-12-25": {
       "morning": [
         {
-          "id": "1qaof0u",
-          "text": "Aunti Ammas Birthday",
-          "where": "chullikkal",
-          "time": "12:40"
-        },
-        {
           "id": "3ryfgq5",
           "text": "Bangalore family joining",
           "time": "09:30",
           "star": true
         }
       ],
-      "afternoon": [],
+      "afternoon": [
+        {
+          "id": "1qaof0u",
+          "text": "Aunti Ammas Birthday",
+          "where": "chullikkal",
+          "time": "12:40"
+        }
+      ],
       "evening": [
         {
           "id": "v1ahjnp",
