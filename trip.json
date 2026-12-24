@@ -353,14 +353,7 @@
           "where": "chullikkal"
         }
       ],
-      "afternoon": [
-        {
-          "id": "9rwcaco",
-          "text": "Bangalore family joining",
-          "time": "09:30",
-          "star": true
-        }
-      ],
+      "afternoon": [],
       "evening": [
         {
           "id": "v1ahjnp",
