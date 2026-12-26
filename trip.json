@@ -395,7 +395,8 @@
         {
           "id": "c654uus",
           "text": "Priya lunch with friends 11-2",
-          "where": "Kadavanthra"
+          "where": "Kadavanthra",
+          "star": true
         }
       ],
       "afternoon": [],
@@ -413,8 +414,7 @@
             "lat": 10.17464,
             "lon": 76.17453,
             "label": "Pallippuram, Munambam, Kochi, Kerala, India"
-          },
-          "star": true
+          }
         }
       ],
       "place": "Pallippuram",
