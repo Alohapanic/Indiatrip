@@ -118,7 +118,8 @@
         {
           "id": "s06",
           "text": "Immigration (ETA / visa on arrival), SIMs, change cash",
-          "where": "Bandaranaike International Airport"
+          "where": "Bandaranaike International Airport",
+          "star": true
         },
         {
           "id": "s07",
