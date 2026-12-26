@@ -28,7 +28,13 @@
     "2027-01-02": {
       "morning": [],
       "afternoon": [],
-      "evening": [],
+      "evening": [
+        {
+          "id": "lmpfyei",
+          "text": "Bangalore Family returns",
+          "time": "20:00"
+        }
+      ],
       "place": "Palluruthy",
       "placeGeo": {
         "lat": 9.92121,
